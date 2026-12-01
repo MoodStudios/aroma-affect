@@ -14,6 +14,13 @@ loom {
             runDir("../run/neoforge/client1")
             programArg("--username")
             programArg("NeoForgeDev1")
+            // Screen recordings of the showcase come out at 720p
+            if (System.getenv("AROMAAFFECT_DEMO_SHOWCASE") != null) {
+                programArg("--width")
+                programArg("1280")
+                programArg("--height")
+                programArg("720")
+            }
         }
         clientDev2 {
             client()
