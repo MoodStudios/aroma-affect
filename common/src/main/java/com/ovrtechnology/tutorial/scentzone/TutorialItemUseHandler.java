@@ -105,7 +105,7 @@ public final class TutorialItemUseHandler {
         lastRawMeatCount.put(playerId, currentRaw);
 
         if (prevRaw > 0 && currentRaw < prevRaw
-                && player.containerMenu instanceof net.minecraft.world.inventory.FurnaceMenu) {
+                && (player.containerMenu instanceof net.minecraft.world.inventory.FurnaceMenu || nearLitCampfire(player))) {
             triggerWithCooldown(player, playerId, lastRawMeatTrigger, "Smoky", "cooking_start");
         }
     }
@@ -122,6 +122,20 @@ public final class TutorialItemUseHandler {
             }
         }
         return count;
+    }
+
+    /** Raw meat put on a campfire leaves the inventory with no menu open: look for one in reach. */
+    private static boolean nearLitCampfire(ServerPlayer player) {
+        if (player.containerMenu != player.inventoryMenu) return false;
+        for (net.minecraft.core.BlockPos pos : net.minecraft.core.BlockPos.betweenClosed(
+                player.blockPosition().offset(-4, -2, -4), player.blockPosition().offset(4, 2, 4))) {
+            net.minecraft.world.level.block.state.BlockState state = player.level().getBlockState(pos);
+            if (state.getBlock() instanceof net.minecraft.world.level.block.CampfireBlock
+                    && state.getValue(net.minecraft.world.level.block.CampfireBlock.LIT)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int countRawMeat(ServerPlayer player) {

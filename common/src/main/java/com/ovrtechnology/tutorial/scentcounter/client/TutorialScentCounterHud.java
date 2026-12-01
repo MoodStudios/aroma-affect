@@ -169,7 +169,7 @@ public final class TutorialScentCounterHud {
         if (minecraft.screen != null) return;
         Font font = minecraft.font;
 
-        String label = "Time left: ";
+        String label = "Time Remaining: ";
         String value = String.format("%d:%02d", secondsLeft / 60, secondsLeft % 60);
         int valueColor = secondsLeft <= 60 ? COLOR_TIME_LAST : secondsLeft <= 180 ? COLOR_TIME_LOW : COLOR_TIME;
         // The last ten seconds blink

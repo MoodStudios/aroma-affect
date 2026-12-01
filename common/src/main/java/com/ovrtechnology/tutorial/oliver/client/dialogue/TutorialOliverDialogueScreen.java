@@ -164,6 +164,9 @@ public final class TutorialOliverDialogueScreen extends Screen {
     private final String dialogueId;
     private final boolean hasTrade;
     private final String tradeId;
+    /** Text sent with the dialogue itself (the walkaround guide's hints), instead of one looked up by id. */
+    @Nullable
+    private String literalText;
 
     private Component dialogue = Component.empty();
     private int[] dialogueCodepoints = new int[0];
@@ -204,6 +207,12 @@ public final class TutorialOliverDialogueScreen extends Screen {
         this.dialogueId = dialogueId;
         this.hasTrade = hasTrade;
         this.tradeId = tradeId != null ? tradeId : "";
+    }
+
+    /** Oliver saying a text made up on the server, like the walkaround guide's hint for the next scent. */
+    public TutorialOliverDialogueScreen(TutorialOliverEntity oliver, String dialogueId, String text) {
+        this(oliver, dialogueId, false, "");
+        this.literalText = text;
     }
 
     /**
@@ -505,7 +514,15 @@ public final class TutorialOliverDialogueScreen extends Screen {
         }
     }
 
+    /** The full text of the dialogue, typed out or not. */
+    public String dialogueText() {
+        return dialogue.getString();
+    }
+
     private Component buildDialogue() {
+        if (literalText != null) {
+            return Component.literal(literalText);
+        }
         // Check custom data-driven dialogues first
         String customText = TutorialDialogueContentNetworking.getClientCachedText(dialogueId);
         if (customText != null) {

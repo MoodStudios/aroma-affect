@@ -36,6 +36,8 @@ final class DemoWalkaroundCheck {
     private static int failures = 0;
     private static int countBeforeCake = 0;
     private static int countBeforeHorse = 0;
+    /** Last text seen in the guide's dialogue box. */
+    private static String guideText = "";
 
     private DemoWalkaroundCheck() {
     }
@@ -53,6 +55,9 @@ final class DemoWalkaroundCheck {
         if (System.getenv("AROMAAFFECT_DEMO_SURVEY") != null && ticks >= TOUR_START) {
             return tour(mc, server, ticks - TOUR_START, shot);
         }
+        if (mc.screen instanceof com.ovrtechnology.tutorial.oliver.client.dialogue.TutorialOliverDialogueScreen dialogue) {
+            guideText = dialogue.dialogueText();
+        }
         switch (ticks) {
             case 100 -> onServer(server, player -> {
                 // Every scent zone in the world and how far it is from where the walkaround starts
@@ -67,7 +72,7 @@ final class DemoWalkaroundCheck {
             });
             case 140 -> {
                 check("scent counter is on", TutorialScentCounterNetworking.isClientCounterActive());
-                check("start hint is showing", TutorialPopupNetworking.hasClientPopup());
+                check("guide introduces itself in the dialogue box", guideText.startsWith("Hi, I'm the Aroma Guide"));
                 onServer(server, player -> {
                     ServerLevel level = level(player);
                     check("player was given a pickaxe", player.getInventory().contains(new ItemStack(Items.IRON_PICKAXE)));
@@ -76,6 +81,10 @@ final class DemoWalkaroundCheck {
                 });
                 shot.accept("walk_arrival");
             }
+            case 150 -> {
+                mc.setScreen(null);
+                guideText = "";
+            }
             case 160 -> onServer(server, player -> {
                 List<Villager> guides = guides(level(player));
                 if (!guides.isEmpty()) {
@@ -83,14 +92,16 @@ final class DemoWalkaroundCheck {
                 }
             });
             case 190 -> {
-                check("guide hint is showing", TutorialPopupNetworking.getClientPopupText().startsWith("Aroma Guide"));
-                check("no trading screen", mc.screen == null);
+                check("guide talks in the dialogue box",
+                        mc.screen instanceof com.ovrtechnology.tutorial.oliver.client.dialogue.TutorialOliverDialogueScreen);
+                check("no trading screen", !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.MerchantScreen));
                 check("standing by the guide gives no scent",
                         !TutorialScentCounterNetworking.getClientDetectedScents().contains("Kindred"));
-                check("guide hint is about a missing scent", TutorialPopupNetworking.getClientPopupText().contains("scents left"));
-                AromaAffect.LOGGER.info(TAG + "guide said: {}", TutorialPopupNetworking.getClientPopupText());
+                check("guide hint is about a missing scent", guideText.contains("scents left"));
+                AromaAffect.LOGGER.info(TAG + "guide said: {}", guideText);
                 shot.accept("walk_guide");
             }
+            case 200 -> mc.setScreen(null);
             case 260 -> onServer(server, player ->
                     player.teleportTo(level(player), 25.5, 21, -239.5, Set.of(), 90.0F, 25.0F, false));
             case 300 -> {

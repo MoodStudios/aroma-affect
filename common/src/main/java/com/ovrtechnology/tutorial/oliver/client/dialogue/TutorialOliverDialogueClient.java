@@ -92,6 +92,20 @@ public final class TutorialOliverDialogueClient {
     }
 
     /**
+     * Opens the dialogue box with a text sent by the server, for the walkaround's Aroma Guide.
+     * No scent goes with it: the guide must not count as one of the 16.
+     */
+    public static void openText(int entityId, String dialogueId, String text) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null) return;
+        if (!(minecraft.level.getEntity(entityId) instanceof TutorialOliverEntity oliver)) {
+            AromaAffect.LOGGER.warn("[DialogueClient] Cannot open '{}': entity {} is not an Oliver", dialogueId, entityId);
+            return;
+        }
+        minecraft.setScreen(new TutorialOliverDialogueScreen(oliver, dialogueId, text));
+    }
+
+    /**
      * Opens a self-dialogue screen where the player's own skin is rendered.
      * Used for the dream ending sequence.
      *

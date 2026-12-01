@@ -53,8 +53,8 @@ public final class DemoWalkaroundGuide {
             Hint.of("kitchen", 18, 20, -243, 35, 26, -238,
                     "Right click the cake on the counter, then light the stove in the corner. Something smells good!"),
             Hint.of("beef", 4, 17, -246, 14, 26, -228,
-                    "Grab the raw beef from the chest and cook it in the furnace. Right click to open them."),
-            Hint.of("stable", 70, 17, -251, 84, 28, -228,
+                    "Grab the raw beef from the chest, then hold it and right click the campfire outside to cook it."),
+            Hint.of("stable", 70, 17, -240, 84, 28, -226,
                     "Take an apple from the chest, hold it and right click a horse to feed it."),
             Hint.of("flint", -7, 17, -285, 4, 26, -273,
                     "There is a flint & steel in the chest. Hold it and right click the ground."),
@@ -64,11 +64,14 @@ public final class DemoWalkaroundGuide {
                     "Right click the cat to pet it.")
     );
 
-    private static final String START_HINT =
-            "Find all 16 scents! Open chests, use what you find and explore. "
-                    + "Switch items with 1-9 or the mouse wheel. The Aroma Guide follows you: right click it for hints.";
-    private static final int START_HINT_TICKS = 240;
-    private static final int GUIDE_HINT_TICKS = 180;
+    /** What the guide says when the player arrives, in the tutorial's dialogue box. */
+    private static final String INTRO_TEXT =
+            "Hi, I'm the Aroma Guide! There are 16 scents to find around here. Open chests, use what you find "
+                    + "and explore. Switch items with 1-9 or the mouse wheel. I'll follow you around: "
+                    + "right click me any time and I'll tell you where to find a scent you're still missing.";
+    /** Ticks after arriving before the guide speaks, so it has caught up and the client knows it. */
+    private static final int INTRO_DELAY_TICKS = 30;
+    private static final String GUIDE_DIALOGUE_ID = "demo_guide";
 
     /** One hint per scent: where to find it and what to do there. The guide only gives the ones still missing. */
     private record ScentHint(String scent, BlockPos at, String text) {}
@@ -92,6 +95,10 @@ public final class DemoWalkaroundGuide {
             new ScentHint("Desert", new BlockPos(-2, 23, -212), "Walk into the desert by the path.")
     );
 
+    private static final ResourceLocation SAY_PACKET =
+            ResourceLocation.fromNamespaceAndPath(com.ovrtechnology.AromaAffect.MOD_ID, "demo_guide_say");
+    /** Server tick at which each player who just arrived hears the guide's introduction. */
+    private static final Map<UUID, Long> introAt = new ConcurrentHashMap<>();
     private static final ResourceLocation FOUND_PACKET =
             ResourceLocation.fromNamespaceAndPath(com.ovrtechnology.AromaAffect.MOD_ID, "demo_scent_found");
     /** Scents each player has found, as their counter reports them. */
@@ -154,8 +161,24 @@ public final class DemoWalkaroundGuide {
             });
         });
 
+        NetworkManager.registerReceiver(NetworkManager.Side.S2C, SAY_PACKET, (buf, context) -> {
+            int entityId = buf.readVarInt();
+            String text = buf.readUtf();
+            context.queue(() -> openDialogueOnClient(entityId, text));
+        });
+
         TickEvent.SERVER_POST.register(server -> {
             serverTicks++;
+            if (!introAt.isEmpty()) {
+                for (Map.Entry<UUID, Long> entry : introAt.entrySet()) {
+                    if (serverTicks < entry.getValue()) continue;
+                    introAt.remove(entry.getKey());
+                    ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+                    if (player != null && player.level() instanceof ServerLevel level && TutorialModule.isActive(level)) {
+                        say(player, ensureGuide(level), INTRO_TEXT);
+                    }
+                }
+            }
             if (stoveOutAt >= 0 && serverTicks >= stoveOutAt) {
                 stoveOutAt = -1;
                 ServerLevel overworld = server.overworld();
@@ -218,7 +241,7 @@ public final class DemoWalkaroundGuide {
         stoveOutAt = -1;
         setStoveLit(level, false);
         ensureGuide(level).setFollowing(player);
-        showTimed(player, START_HINT, START_HINT_TICKS);
+        introAt.put(player.getUUID(), serverTicks + INTRO_DELAY_TICKS);
     }
 
     public static void resetPlayer(UUID playerId) {
@@ -226,6 +249,7 @@ public final class DemoWalkaroundGuide {
         timedUntil.remove(playerId);
         found.remove(playerId);
         guideTurn.remove(playerId);
+        introAt.remove(playerId);
         lastCake.remove(playerId);
         lastStove.remove(playerId);
         lastBiome.remove(playerId);
@@ -270,12 +294,6 @@ public final class DemoWalkaroundGuide {
         } else if (current != null) {
             clear(player);
         }
-    }
-
-    private static void showTimed(ServerPlayer player, String text, int ticks) {
-        shown.put(player.getUUID(), TIMED);
-        timedUntil.put(player.getUUID(), serverTicks + ticks);
-        TutorialPopupNetworking.sendPopup(player, text);
     }
 
     private static void clear(ServerPlayer player) {
@@ -365,7 +383,29 @@ public final class DemoWalkaroundGuide {
     private static void talkToGuide(ServerPlayer player, Entity guide) {
         player.level().playSound(null, guide.getX(), guide.getY(), guide.getZ(),
                 SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0f, 1.0f);
-        showTimed(player, "Aroma Guide: " + guideHint(player), GUIDE_HINT_TICKS);
+        say(player, guide, guideHint(player));
+    }
+
+    /** Opens the tutorial's dialogue box with the guide saying the text, instead of a corner popup. */
+    private static void say(ServerPlayer player, Entity guide, String text) {
+        if (TIMED.equals(shown.get(player.getUUID()))) {
+            clear(player);
+        }
+        net.minecraft.network.RegistryFriendlyByteBuf buf = new net.minecraft.network.RegistryFriendlyByteBuf(
+                io.netty.buffer.Unpooled.buffer(), player.registryAccess());
+        buf.writeVarInt(guide.getId());
+        buf.writeUtf(text);
+        NetworkManager.sendToPlayer(player, SAY_PACKET, buf);
+    }
+
+    private static void openDialogueOnClient(int entityId, String text) {
+        try {
+            Class.forName("com.ovrtechnology.tutorial.oliver.client.dialogue.TutorialOliverDialogueClient")
+                    .getMethod("openText", int.class, String.class, String.class)
+                    .invoke(null, entityId, GUIDE_DIALOGUE_ID, text);
+        } catch (ReflectiveOperationException e) {
+            AromaAffect.LOGGER.error("Failed to open the guide's dialogue", e);
+        }
     }
 
     /**

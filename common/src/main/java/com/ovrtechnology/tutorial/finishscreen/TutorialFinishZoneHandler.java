@@ -52,6 +52,9 @@ public final class TutorialFinishZoneHandler {
         if (triggeredPlayers.contains(playerId)) return;
 
         BlockPos playerPos = player.blockPosition();
+        // The old tutorial ended upstairs in the big house. That house is now part of the free area,
+        // where the session ends on the timer, so walking into the bedroom must not end it
+        if (com.ovrtechnology.tutorial.demo.DemoFinalArea.contains(level, playerPos)) return;
         for (TutorialFinishZone zone : TutorialFinishZoneManager.getCompleteZones(level)) {
             if (zone.isInsideArea(playerPos)) {
                 triggeredPlayers.add(playerId);

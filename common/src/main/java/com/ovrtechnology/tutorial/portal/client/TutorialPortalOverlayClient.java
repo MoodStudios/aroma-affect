@@ -20,6 +20,17 @@ public final class TutorialPortalOverlayClient {
 
     private static boolean initialized = false;
 
+    /**
+     * Solid cover over the purple one. The purple overlay lets the world show through, so after
+     * START the player saw the room they wait in during the intro before being sent away. The cover
+     * goes up the moment START is pressed and fades once the server starts fading its overlay out.
+     */
+    private static boolean coverRequested = false;
+    private static float coverAlpha = 0.0f;
+    private static int coverTicks = 0;
+    private static final int COVER_MAX_TICKS = 100;
+    private static final int COVER_COLOR = 0x2A0A3D;
+
     private TutorialPortalOverlayClient() {
     }
 
@@ -40,12 +51,23 @@ public final class TutorialPortalOverlayClient {
             } else {
                 displayProgress = currentProgress;
             }
+            if (coverRequested && ++coverTicks > COVER_MAX_TICKS) {
+                // The server never answered: don't leave the screen covered
+                coverRequested = false;
+            }
+            if (!coverRequested && coverAlpha > 0.0f) {
+                coverAlpha = Math.max(0.0f, coverAlpha - 0.08f);
+            }
         });
 
         // Register HUD overlay renderer
         ClientGuiEvent.RENDER_HUD.register((graphics, tickDelta) -> {
             if (displayProgress > 0.001f) {
                 renderPortalOverlay(graphics, displayProgress);
+            }
+            if (coverAlpha > 0.0f) {
+                int alpha = (int) (coverAlpha * 255) & 0xFF;
+                graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), (alpha << 24) | COVER_COLOR);
             }
         });
 
@@ -59,7 +81,19 @@ public final class TutorialPortalOverlayClient {
      * @param progress 0.0 = no overlay, 1.0 = full overlay
      */
     public static void setProgress(float progress) {
-        currentProgress = Math.max(0.0f, Math.min(1.0f, progress));
+        float next = Math.max(0.0f, Math.min(1.0f, progress));
+        if (coverRequested && next < currentProgress && currentProgress >= 1.0f) {
+            // The player has been moved and the fade out begins: lift the cover with it
+            coverRequested = false;
+        }
+        currentProgress = next;
+    }
+
+    /** Covers the screen right away, until the server's teleport fade starts lifting. */
+    public static void cover() {
+        coverRequested = true;
+        coverTicks = 0;
+        coverAlpha = 1.0f;
     }
 
     /**
@@ -68,6 +102,8 @@ public final class TutorialPortalOverlayClient {
     public static void clear() {
         currentProgress = 0.0f;
         displayProgress = 0.0f;
+        coverRequested = false;
+        coverAlpha = 0.0f;
     }
 
     /**

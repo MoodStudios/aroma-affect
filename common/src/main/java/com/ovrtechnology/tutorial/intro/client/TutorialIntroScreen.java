@@ -156,8 +156,8 @@ public class TutorialIntroScreen extends Screen {
 
         // The logo takes what is left, without growing past its usual size by much
         int maxLogoH = this.height - buttonsH - GAP - 40;
-        // Over a background video the top strip is left clear for the video's own captions
-        int top = background ? Math.round(this.height * 0.26f) : 0;
+        // Over a background video the logo sits a little above the middle, clear of the very top
+        int top = background ? Math.round(this.height * 0.06f) : 0;
         if (background) {
             maxLogoH = Math.min(maxLogoH, Math.round(this.height * 0.42f));
         }
@@ -253,6 +253,16 @@ public class TutorialIntroScreen extends Screen {
             graphics.blit(RenderPipelines.GUI_TEXTURED, MAIN_LOGO, logoX, logoY + bob, 0.0f, 0.0f,
                     logoW, logoH, logoW, logoH, logoW, logoH, ARGB.white(logoAlpha));
         }
+        // While the video shows its own title the logo moves out of the way to a corner, so it never
+        // leaves the screen
+        float cornerAlpha = 1.0f - logoAlpha;
+        if (showLogo && background && cornerAlpha > 0.01f) {
+            int cornerW = Math.max(40, Math.round(this.width * 0.09f));
+            int cornerH = Math.round(cornerW / LOGO_ASPECT);
+            int margin = 12;
+            graphics.blit(RenderPipelines.GUI_TEXTURED, MAIN_LOGO, this.width - cornerW - margin, margin, 0.0f, 0.0f,
+                    cornerW, cornerH, cornerW, cornerH, cornerW, cornerH, ARGB.white(cornerAlpha));
+        }
 
         // Emerge from black
         int black = (int) (0xFF * (1.0f - eased));
@@ -308,6 +318,8 @@ public class TutorialIntroScreen extends Screen {
         config.setPassivePassiveMobCooldownMs(1000);
         config.save();
 
+        // Hide the room the player waits in during the intro until they land in the walkaround
+        com.ovrtechnology.tutorial.portal.client.TutorialPortalOverlayClient.cover();
         TutorialIntroNetworking.sendWalkaroundToServer(Minecraft.getInstance().player.registryAccess());
         this.onClose();
     }
