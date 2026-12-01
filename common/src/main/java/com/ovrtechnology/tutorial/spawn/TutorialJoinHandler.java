@@ -84,6 +84,7 @@ public final class TutorialJoinHandler {
             // Reset scent counter client state (critical for singleplayer where JVM is shared)
             com.ovrtechnology.network.TutorialScentCounterNetworking.deactivateClient();
             com.ovrtechnology.network.TutorialFinishNetworking.clearClientTimer();
+            com.ovrtechnology.tutorial.demo.DemoWalkaroundGuide.clearClientNote();
             // Reset finish zone trigger tracking
             com.ovrtechnology.tutorial.finishscreen.TutorialFinishZoneHandler.resetPlayer(player.getUUID());
             // End SearchDiamond session and regenerate zone
@@ -384,6 +385,10 @@ public final class TutorialJoinHandler {
         TutorialAnimationManager.resetAllAnimations(level);
         TutorialRegenAreaManager.restoreAllAreas(level);
 
+        // The intro spot is in powder snow: without this the frost on the screen edges follows
+        // the player into the walkaround
+        player.setTicksFrozen(0);
+
         // Reset player inventory and health
         player.getInventory().clearContent();
         player.setHealth(player.getMaxHealth());
@@ -463,8 +468,11 @@ public final class TutorialJoinHandler {
             TutorialPortalOverlayNetworking.sendOverlayProgress(player, 1.0f);
         });
 
-        TutorialNoseEquipHandler.scheduleDelayed(20, () -> {
-            // Actual teleport
+        // Right away: once the start screen closes the camera is back on the player, who waits in
+        // powder snow, and its frost would show for that second
+        TutorialNoseEquipHandler.scheduleDelayed(2, () -> {
+            // Actual teleport, thawed out of the intro's powder snow
+            player.setTicksFrozen(0);
             player.teleportTo(
                     level,
                     spawn.pos().getX() + 0.5,

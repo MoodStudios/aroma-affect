@@ -4,7 +4,6 @@ import com.ovrtechnology.tutorial.oliver.TutorialOliverEntity;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.resources.ResourceLocation;
 import com.ovrtechnology.AromaAffect;
-import com.ovrtechnology.network.TutorialPopupNetworking;
 import com.ovrtechnology.network.TutorialScentZoneNetworking;
 import com.ovrtechnology.tutorial.TutorialModule;
 import dev.architectury.event.EventResult;
@@ -42,26 +41,32 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class DemoWalkaroundGuide {
 
-    private record Hint(String id, AABB area, String text) {
-        static Hint of(String id, int x1, int y1, int z1, int x2, int y2, int z2, String text) {
-            return new Hint(id, new AABB(x1, y1, z1, x2 + 1, y2 + 1, z2 + 1), text);
+    private record Hint(String id, AABB area, java.util.Set<String> scents, String text) {
+        static Hint of(String id, int x1, int y1, int z1, int x2, int y2, int z2, java.util.Set<String> scents, String text) {
+            return new Hint(id, new AABB(x1, y1, z1, x2 + 1, y2 + 1, z2 + 1), scents, text);
         }
     }
 
-    /** Shown while the player is inside the area, in this order of priority. */
+    /**
+     * What to press where a scent is, in yellow under the crosshair: just the controls, since the
+     * guide already says what to look for and where. Shown while the player is inside the area and
+     * still misses one of its scents, first match wins.
+     */
     private static final List<Hint> AREA_HINTS = List.of(
-            Hint.of("kitchen", 18, 20, -243, 35, 26, -238,
-                    "Right click the cake on the counter, then light the stove in the corner. Something smells good!"),
-            Hint.of("beef", 4, 17, -246, 14, 26, -228,
-                    "Grab the raw beef from the chest, then hold it and right click the campfire outside to cook it."),
-            Hint.of("stable", 70, 17, -240, 84, 28, -226,
-                    "Take an apple from the chest, hold it and right click a horse to feed it."),
-            Hint.of("flint", -7, 17, -285, 4, 26, -273,
-                    "There is a flint & steel in the chest. Hold it and right click the ground."),
-            Hint.of("honey", 45, 17, -275, 53, 26, -267,
-                    "Take a honey bottle from the chest and drink it (hold right click)."),
-            Hint.of("cat", 39, 17, -226, 48, 26, -215,
-                    "Right click the cat to pet it.")
+            Hint.of("cake", 18, 20, -243, 35, 26, -238, java.util.Set.of("Sweet"),
+                    "Right click the cake"),
+            Hint.of("stove", 18, 20, -243, 35, 26, -238, java.util.Set.of("Savory Spice"),
+                    "Right click the stove to light it"),
+            Hint.of("beef", 4, 17, -246, 14, 26, -228, java.util.Set.of("Smoky", "Savory Spice"),
+                    "Take the beef, hold it and right click the campfire"),
+            Hint.of("stable", 70, 17, -240, 84, 28, -226, java.util.Set.of("Barnyard"),
+                    "Take an apple, hold it and right click a horse"),
+            Hint.of("flint", -7, 17, -285, 4, 26, -273, java.util.Set.of("Smoky"),
+                    "Take the flint & steel, hold it and right click the ground"),
+            Hint.of("honey", 45, 17, -275, 53, 26, -267, java.util.Set.of("Sweet"),
+                    "Take a honey bottle and hold right click to drink it"),
+            Hint.of("cat", 39, 17, -226, 48, 26, -215, java.util.Set.of("Kindred"),
+                    "Right click the cat")
     );
 
     /** What the guide says when the player arrives, in the tutorial's dialogue box. */
@@ -95,6 +100,10 @@ public final class DemoWalkaroundGuide {
             new ScentHint("Desert", new BlockPos(-2, 23, -212), "Walk into the desert by the path.")
     );
 
+    private static final ResourceLocation NOTE_PACKET =
+            ResourceLocation.fromNamespaceAndPath(com.ovrtechnology.AromaAffect.MOD_ID, "demo_area_hint");
+    /** Client side: the area hint showing under the crosshair, or "" when none. */
+    private static volatile String clientNote = "";
     private static final ResourceLocation SAY_PACKET =
             ResourceLocation.fromNamespaceAndPath(com.ovrtechnology.AromaAffect.MOD_ID, "demo_guide_say");
     /** Server tick at which each player who just arrived hears the guide's introduction. */
@@ -116,15 +125,13 @@ public final class DemoWalkaroundGuide {
     private static final int STOVE_LIT_TICKS = 20 * 12;
 
     private static final int CHECK_INTERVAL = 10;
-    private static final String TIMED = "#timed";
 
     private static boolean initialized = false;
     private static int tickCounter = 0;
     private static long serverTicks = 0;
 
-    /** Area hint id, {@link #TIMED}, or nothing when no popup of ours is up. */
+    /** Area hint id showing for each player, or nothing. */
     private static final Map<UUID, String> shown = new ConcurrentHashMap<>();
-    private static final Map<UUID, Long> timedUntil = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> lastCake = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> lastStove = new ConcurrentHashMap<>();
 
@@ -159,6 +166,11 @@ public final class DemoWalkaroundGuide {
                     }
                 }
             });
+        });
+
+        NetworkManager.registerReceiver(NetworkManager.Side.S2C, NOTE_PACKET, (buf, context) -> {
+            String text = buf.readUtf();
+            context.queue(() -> clientNote = text);
         });
 
         NetworkManager.registerReceiver(NetworkManager.Side.S2C, SAY_PACKET, (buf, context) -> {
@@ -246,7 +258,6 @@ public final class DemoWalkaroundGuide {
 
     public static void resetPlayer(UUID playerId) {
         shown.remove(playerId);
-        timedUntil.remove(playerId);
         found.remove(playerId);
         guideTurn.remove(playerId);
         introAt.remove(playerId);
@@ -274,8 +285,9 @@ public final class DemoWalkaroundGuide {
         }
 
         Hint here = null;
+        java.util.Set<String> have = found.getOrDefault(id, java.util.Set.of());
         for (Hint hint : AREA_HINTS) {
-            if (hint.area().contains(player.getX(), player.getY(), player.getZ())) {
+            if (hint.area().contains(player.getX(), player.getY(), player.getZ()) && !have.containsAll(hint.scents())) {
                 here = hint;
                 break;
             }
@@ -284,12 +296,7 @@ public final class DemoWalkaroundGuide {
         if (here != null) {
             if (!here.id().equals(current)) {
                 shown.put(id, here.id());
-                timedUntil.remove(id);
-                TutorialPopupNetworking.sendPopup(player, here.text());
-            }
-        } else if (TIMED.equals(current)) {
-            if (serverTicks >= timedUntil.getOrDefault(id, 0L)) {
-                clear(player);
+                sendNote(player, here.text());
             }
         } else if (current != null) {
             clear(player);
@@ -298,8 +305,7 @@ public final class DemoWalkaroundGuide {
 
     private static void clear(ServerPlayer player) {
         shown.remove(player.getUUID());
-        timedUntil.remove(player.getUUID());
-        TutorialPopupNetworking.sendClearPopup(player);
+        sendNote(player, "");
     }
 
     private static void placeCake(ServerLevel level) {
@@ -386,11 +392,25 @@ public final class DemoWalkaroundGuide {
         say(player, guide, guideHint(player));
     }
 
+    private static void sendNote(ServerPlayer player, String text) {
+        net.minecraft.network.RegistryFriendlyByteBuf buf = new net.minecraft.network.RegistryFriendlyByteBuf(
+                io.netty.buffer.Unpooled.buffer(), player.registryAccess());
+        buf.writeUtf(text);
+        NetworkManager.sendToPlayer(player, NOTE_PACKET, buf);
+    }
+
+    /** Client side: the area hint showing under the crosshair, or "" when none. */
+    public static String getClientNote() {
+        return clientNote;
+    }
+
+    /** Client side: forgets the hint when the player leaves the world. */
+    public static void clearClientNote() {
+        clientNote = "";
+    }
+
     /** Opens the tutorial's dialogue box with the guide saying the text, instead of a corner popup. */
     private static void say(ServerPlayer player, Entity guide, String text) {
-        if (TIMED.equals(shown.get(player.getUUID()))) {
-            clear(player);
-        }
         net.minecraft.network.RegistryFriendlyByteBuf buf = new net.minecraft.network.RegistryFriendlyByteBuf(
                 io.netty.buffer.Unpooled.buffer(), player.registryAccess());
         buf.writeVarInt(guide.getId());

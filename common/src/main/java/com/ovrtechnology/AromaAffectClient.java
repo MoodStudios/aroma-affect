@@ -142,6 +142,7 @@ public final class AromaAffectClient {
         // the colored border, which covers the corners they sit in
         TutorialPopupHudOverlay.init();
         TutorialScentCounterHud.init();
+        com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.init();
 
         // Initialize OVR WebSocket client for scent hardware integration
         // The connection is optional - the mod works without it

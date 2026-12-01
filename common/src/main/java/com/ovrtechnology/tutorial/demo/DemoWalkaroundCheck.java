@@ -1,7 +1,6 @@
 package com.ovrtechnology.tutorial.demo;
 
 import com.ovrtechnology.AromaAffect;
-import com.ovrtechnology.network.TutorialPopupNetworking;
 import com.ovrtechnology.network.TutorialScentCounterNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -105,6 +104,7 @@ final class DemoWalkaroundCheck {
             case 260 -> onServer(server, player ->
                     player.teleportTo(level(player), 25.5, 21, -239.5, Set.of(), 90.0F, 25.0F, false));
             case 300 -> {
+                check("kitchen hint says what to press", DemoWalkaroundGuide.getClientNote().equals("Right click the cake"));
                 countBeforeCake = TutorialScentCounterNetworking.getClientDetectedCount();
                 onServer(server, player -> {
                     BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(CAKE), Direction.EAST, CAKE, false);
@@ -123,7 +123,7 @@ final class DemoWalkaroundCheck {
                         || countBeforeCake >= 16);
                 check("cake and stove found two scents", TutorialScentCounterNetworking.getClientDetectedCount() >= countBeforeCake + 2
                         || countBeforeCake >= 15);
-                check("kitchen hint is showing", TutorialPopupNetworking.getClientPopupText().contains("cake"));
+                check("kitchen hint goes away with both kitchen scents found", DemoWalkaroundGuide.getClientNote().isEmpty());
                 check("no furnace screen", mc.screen == null);
                 onServer(server, player -> check("cake is still whole", level(player).getBlockState(CAKE).is(Blocks.CAKE)));
                 shot.accept("walk_kitchen");
@@ -132,7 +132,7 @@ final class DemoWalkaroundCheck {
                     player.teleportTo(level(player), 77.5, standingY(level(player), 77, -236, 20), -235.5, Set.of(), -90.0F, 15.0F, false));
             case 400 -> {
                 countBeforeHorse = TutorialScentCounterNetworking.getClientDetectedCount();
-                check("stable hint is showing", TutorialPopupNetworking.getClientPopupText().contains("horse"));
+                check("stable hint is showing", DemoWalkaroundGuide.getClientNote().contains("horse"));
                 shot.accept("walk_stable");
                 onServer(server, player -> {
                     List<Horse> horses = level(player).getEntitiesOfClass(Horse.class, player.getBoundingBox().inflate(12));
@@ -143,6 +143,7 @@ final class DemoWalkaroundCheck {
                     }
                 });
             }
+            case 450 -> check("stable hint goes away once Barnyard is found", DemoWalkaroundGuide.getClientNote().isEmpty());
             case 440 -> check("feeding the horse found a scent",
                     TutorialScentCounterNetworking.getClientDetectedCount() > countBeforeHorse || countBeforeHorse >= 16);
             case 460 -> {
@@ -160,13 +161,13 @@ final class DemoWalkaroundCheck {
         return false;
     }
 
-    private static List<Villager> guides(ServerLevel level) {
+    static List<Villager> guides(ServerLevel level) {
         return level.getEntitiesOfClass(Villager.class, new AABB(new BlockPos(23, 20, -256)).inflate(16),
                 v -> v.getTags().contains("aromaaffect_scent_guide"));
     }
 
     /** First height from {@code fromY} up with room to stand, so a teleport never lands inside a wall. */
-    private static int standingY(ServerLevel level, int x, int z, int fromY) {
+    static int standingY(ServerLevel level, int x, int z, int fromY) {
         for (int y = fromY; y < fromY + 16; y++) {
             BlockPos feet = new BlockPos(x, y, z);
             if (level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
@@ -315,11 +316,11 @@ final class DemoWalkaroundCheck {
         }
     }
 
-    private static ServerLevel level(ServerPlayer player) {
+    static ServerLevel level(ServerPlayer player) {
         return player.level().getServer().getLevel(Level.OVERWORLD);
     }
 
-    private static void onServer(MinecraftServer server, java.util.function.Consumer<ServerPlayer> action) {
+    static void onServer(MinecraftServer server, java.util.function.Consumer<ServerPlayer> action) {
         server.execute(() -> {
             List<ServerPlayer> players = server.getPlayerList().getPlayers();
             if (!players.isEmpty()) {

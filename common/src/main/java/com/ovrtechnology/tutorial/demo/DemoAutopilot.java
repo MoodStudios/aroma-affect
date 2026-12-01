@@ -125,6 +125,18 @@ public final class DemoAutopilot {
             return;
         }
 
+        if (DemoShowcase.enabled() && sessionsStarted <= 1
+                && ((stage == Stage.INTRO && sessionsStarted == 0 && stageTicks >= DemoShowcase.START_AT_TICK - 160)
+                    || stage == Stage.PLAYING)) {
+            // A frame per tick, put together into a video afterwards
+            String frame = String.format("showcase/frame_%05d.png", showcaseFrame++);
+            if (showcaseFrame == 1) new java.io.File(mc.gameDirectory, "screenshots/showcase").mkdirs();
+            try {
+                Screenshot.grab(mc.gameDirectory, frame, mc.getMainRenderTarget(), 1, message -> { });
+            } catch (RuntimeException e) {
+                AromaAffect.LOGGER.warn(TAG + "frame {} failed: {}", frame, e.getMessage());
+            }
+        }
         switch (stage) {
             case TITLE -> {
                 // Only the first time, as the staff would. A later title screen is a failed
@@ -150,7 +162,8 @@ public final class DemoAutopilot {
                     if (stageTicks == last + 20) mc.stop();
                     return;
                 }
-                if (stageTicks == (sessionsStarted == 0 ? CAMERA_CHECK_FROM_TICK + 100 : 80)) {
+                int startAt = DemoShowcase.enabled() ? DemoShowcase.START_AT_TICK : CAMERA_CHECK_FROM_TICK + 100;
+                if (stageTicks == (sessionsStarted == 0 ? startAt : 80)) {
                     if (introFrames > 0) {
                         AromaAffect.LOGGER.info(TAG + "start screen camera moved on {} of {} frames", introFramesMoved, introFrames);
                         introFrames = 0;
@@ -165,7 +178,8 @@ public final class DemoAutopilot {
                     keptPlaying = false;
                     AromaAffect.LOGGER.info(TAG + "session {} starts, will end by {}", sessionsStarted, ending());
                     sessionRunning = true;
-                    if (DemoWalkaroundCheck.enabled() || System.getenv("AROMAAFFECT_DEMO_ENDING") != null) {
+                    if (DemoWalkaroundCheck.enabled() || DemoShowcase.enabled()
+                            || System.getenv("AROMAAFFECT_DEMO_ENDING") != null) {
                         // The button a visitor sees: START, or WALKAROUND when the demo is shown too
                         pressFirstButton(mc, DemoConfig.get().showPlayDemo() ? 1 : 0);
                     } else {
@@ -177,6 +191,13 @@ public final class DemoAutopilot {
             case PLAYING -> {
                 if (stageTicks == 60) {
                     shot(mc, "playing");
+                }
+                if (DemoShowcase.enabled()) {
+                    DemoIdleHandler.poke();
+                    if (DemoShowcase.tick(mc, stageTicks)) {
+                        mc.stop();
+                    }
+                    return;
                 }
                 if (DemoWalkaroundCheck.enabled()) {
                     DemoIdleHandler.poke();
@@ -300,6 +321,8 @@ public final class DemoAutopilot {
         }
         AromaAffect.LOGGER.error(TAG + "FAILED: no active button {} on the start screen", index);
     }
+
+    private static int showcaseFrame = 0;
 
     private static void shot(Minecraft mc, String name) {
         String file = String.format("autopilot_%03d_%s.png", sessionsStarted, name);
