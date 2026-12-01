@@ -137,6 +137,14 @@ public final class DemoAutopilot {
                 AromaAffect.LOGGER.warn(TAG + "frame {} failed: {}", frame, e.getMessage());
             }
         }
+        if (DemoWalkaroundCheck.enabled() && DemoWalkaroundCheck.uiRunning()) {
+            DemoIdleHandler.poke();
+            if (DemoWalkaroundCheck.tickUi(mc, name -> shot(mc, name)) && !endDemoSent && mc.player != null) {
+                endDemoSent = true;
+                TutorialFinishNetworking.sendEndDemoToServer(mc.player.registryAccess());
+            }
+            return;
+        }
         switch (stage) {
             case TITLE -> {
                 // Only the first time, as the staff would. A later title screen is a failed
@@ -269,12 +277,14 @@ public final class DemoAutopilot {
                 if (ending() == Ending.TIME_UP && TutorialFinishScreen.isTimeExpired() && !keptPlaying
                         && stageTicks == 80) {
                     keptPlaying = true;
-                    pressButton(mc, "Continue playing");
+                    pressButton(mc, "Keep Playing");
                 }
                 if (ending() == Ending.ROUTE_DONE && !TutorialFinishScreen.isTimeExpired()) {
                     DemoIdleHandler.poke();
                     if (stageTicks == 80) {
-                        pressButton(mc, "Start a new game");
+                        // The end screen has no new game button: the station starts one when idle
+                        AromaAffect.LOGGER.info(TAG + "starting a new game");
+                        DemoWorldManager.restartSession();
                     }
                 }
             }

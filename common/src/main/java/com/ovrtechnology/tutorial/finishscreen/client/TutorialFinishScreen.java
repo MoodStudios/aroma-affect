@@ -34,23 +34,17 @@ public class TutorialFinishScreen extends Screen {
             ResourceLocation.fromNamespaceAndPath(AromaAffect.MOD_ID, "textures/gui/tutorial/qr_right.png");
     private static final int QR_SIZE = 56;
 
-    private static final int BUTTON_WIDTH = 200;
     private static final int BUTTON_HEIGHT = 20;
-    private static final int CONTINUE_WIDTH = 170;
-    private static final int START_OVER_WIDTH = 110;
     private static final int BUTTON_GAP = 4;
-    private static final int KEEP_PLAYING_WIDTH = 140;
-    private static final int NEW_GAME_WIDTH = 140;
 
     // Fade-in animation: 1.5 seconds = 30 ticks
     private static final int FADE_IN_TICKS = 30;
 
     // Animation state
     private int ticksOpen = 0;
-    private Button thanksButton;
-    private Button newGameButton;
-    private Button startOverButton;
     private Button keepPlayingButton;
+    private Button omaraButton;
+    private Button scentsButton;
     private boolean restartRequested = false;
 
     private static boolean timeExpired = false;
@@ -77,93 +71,53 @@ public class TutorialFinishScreen extends Screen {
         super.init();
         hideHud();
 
-        int buttonX = (this.width - BUTTON_WIDTH) / 2;
-        int buttonY = this.height - BUTTON_HEIGHT - 10;
-
-        if (timeExpired) {
-            // Session over. The visitor can keep playing with a new countdown; on a station the
-            // screen also offers the next game and starts it by itself if nobody chooses.
-            // Without a template (dev world) there is no new game: only "Continue playing".
-            boolean station = DemoWorldManager.isStationSession();
-            int rowWidth = station ? KEEP_PLAYING_WIDTH + BUTTON_GAP + NEW_GAME_WIDTH : KEEP_PLAYING_WIDTH;
-            int rowX = (this.width - rowWidth) / 2;
-            keepPlayingButton = Button.builder(
-                    Component.literal("Continue playing"),
-                    btn -> requestKeepPlaying()
-            ).bounds(rowX, buttonY, KEEP_PLAYING_WIDTH, BUTTON_HEIGHT).build();
-            keepPlayingButton.active = false;
-            keepPlayingButton.visible = false;
-            addRenderableWidget(keepPlayingButton);
-            if (station) {
-                newGameButton = Button.builder(
-                        newGameLabel(),
-                        btn -> requestRestart()
-                ).bounds(rowX + KEEP_PLAYING_WIDTH + BUTTON_GAP, buttonY, NEW_GAME_WIDTH, BUTTON_HEIGHT).build();
-                newGameButton.active = false;
-                newGameButton.visible = false;
-                addRenderableWidget(newGameButton);
-            }
-            return;
+        // Keep Playing, Explore Omara Core 10, Explore the Scents, as in Colin's mockup. When the
+        // time ran out on a station, a new game starts by itself after finishScreenSeconds
+        // (shown under the buttons) unless the visitor keeps playing.
+        int w = Math.min(150, (this.width - 20 - BUTTON_GAP * 2) / 3);
+        int x = (this.width - (w * 3 + BUTTON_GAP * 2)) / 2;
+        int y = this.height - BUTTON_HEIGHT - (showsCountdown() ? 22 : 10);
+        keepPlayingButton = Button.builder(Component.literal("Keep Playing"), btn -> keepPlaying())
+                .bounds(x, y, w, BUTTON_HEIGHT).build();
+        omaraButton = Button.builder(Component.literal("Explore Omara Core 10"),
+                btn -> this.minecraft.setScreen(new OmaraCoreScreen(this))).bounds(x + w + BUTTON_GAP, y, w, BUTTON_HEIGHT).build();
+        scentsButton = Button.builder(Component.literal("Explore the Scents"),
+                btn -> this.minecraft.setScreen(new ExploreScentsScreen(this))).bounds(x + (w + BUTTON_GAP) * 2, y, w, BUTTON_HEIGHT).build();
+        for (Button button : new Button[]{keepPlayingButton, omaraButton, scentsButton}) {
+            button.active = ticksOpen >= FADE_IN_TICKS && !restartRequested;
+            button.visible = ticksOpen >= FADE_IN_TICKS;
+            addRenderableWidget(button);
         }
+    }
 
-        // The route is done and the visitor may keep exploring. On a station the next visitor
-        // may be the one looking at this screen, so it also offers a fresh game.
-        boolean station = DemoWorldManager.isStationSession();
-        int continueWidth = station ? CONTINUE_WIDTH : BUTTON_WIDTH;
-        int continueX = station
-                ? (this.width - CONTINUE_WIDTH - BUTTON_GAP - START_OVER_WIDTH) / 2
-                : buttonX;
-
-        thanksButton = Button.builder(
-                Component.literal("Continue discovering scents"),
-                btn -> this.onClose()
-        ).bounds(continueX, buttonY, continueWidth, BUTTON_HEIGHT).build();
-
-        thanksButton.active = false;
-        thanksButton.visible = false;
-
-        addRenderableWidget(thanksButton);
-
-        if (station) {
-            startOverButton = Button.builder(
-                    Component.literal("Start a new game"),
-                    btn -> requestRestart()
-            ).bounds(continueX + CONTINUE_WIDTH + BUTTON_GAP, buttonY, START_OVER_WIDTH, BUTTON_HEIGHT).build();
-            startOverButton.active = false;
-            startOverButton.visible = false;
-            addRenderableWidget(startOverButton);
-        }
+    /** On a station whose time ran out the screen starts the next game by itself. */
+    private boolean showsCountdown() {
+        return timeExpired && DemoWorldManager.isStationSession();
     }
 
     @Override
     public void tick() {
         super.tick();
         ticksOpen++;
-
-        // Enable button after fade-in completes
-        if (ticksOpen >= FADE_IN_TICKS && thanksButton != null) {
-            thanksButton.active = !restartRequested;
-            thanksButton.visible = true;
-        }
-        if (ticksOpen >= FADE_IN_TICKS && startOverButton != null) {
-            startOverButton.active = !restartRequested;
-            startOverButton.visible = true;
-        }
-
-        if (keepPlayingButton != null && ticksOpen >= FADE_IN_TICKS) {
-            keepPlayingButton.active = !restartRequested;
-            keepPlayingButton.visible = true;
-        }
-
-        if (newGameButton != null) {
-            if (ticksOpen >= FADE_IN_TICKS && !restartRequested) {
-                newGameButton.active = true;
-                newGameButton.visible = true;
+        if (ticksOpen >= FADE_IN_TICKS) {
+            for (Button button : new Button[]{keepPlayingButton, omaraButton, scentsButton}) {
+                if (button == null) continue;
+                button.active = !restartRequested;
+                button.visible = true;
             }
-            newGameButton.setMessage(newGameLabel());
-            if (secondsUntilRestart() <= 0) {
-                requestRestart();
-            }
+        }
+        if (showsCountdown() && secondsUntilRestart() <= 0) {
+            requestRestart();
+        }
+    }
+
+    /** Back to the game: a new countdown when the time ran out, otherwise just close. */
+    public void keepPlaying() {
+        if (restartRequested) return;
+        if (timeExpired) {
+            requestKeepPlaying();
+        } else if (this.minecraft != null) {
+            this.minecraft.setScreen(null);
         }
     }
 
@@ -171,18 +125,11 @@ public class TutorialFinishScreen extends Screen {
         return DemoConfig.get().finishScreenSeconds() - ticksOpen / 20;
     }
 
-    private Component newGameLabel() {
-        return Component.literal("Start a new game (" + Math.max(0, secondsUntilRestart()) + ")");
-    }
-
     private void requestRestart() {
         if (restartRequested) return;
         restartRequested = true;
-        if (newGameButton != null) {
-            newGameButton.active = false;
-        }
-        if (keepPlayingButton != null) {
-            keepPlayingButton.active = false;
+        for (Button button : new Button[]{keepPlayingButton, omaraButton, scentsButton}) {
+            if (button != null) button.active = false;
         }
         DemoWorldManager.restartSession();
     }
@@ -278,8 +225,16 @@ public class TutorialFinishScreen extends Screen {
         String thanksText = "Thanks for playing";
         int thanksTextWidth = Minecraft.getInstance().font.width(thanksText);
         int thanksTextX = (this.width - thanksTextWidth) / 2;
-        int thanksTextY = this.height - BUTTON_HEIGHT - 22;
+        int buttonsY = this.height - BUTTON_HEIGHT - (showsCountdown() ? 22 : 10);
+        int thanksTextY = buttonsY - 12;
         graphics.drawString(Minecraft.getInstance().font, thanksText, thanksTextX, thanksTextY, 0xFFFFFFFF, true);
+        if (showsCountdown() && ticksOpen >= FADE_IN_TICKS) {
+            String next = restartRequested ? "Starting a new game..."
+                    : "A new game starts in " + Math.max(0, secondsUntilRestart()) + "s";
+            int nextW = Minecraft.getInstance().font.width(next);
+            graphics.drawString(Minecraft.getInstance().font, next, (this.width - nextW) / 2,
+                    this.height - 16, 0xFFAAAAAA, false);
+        }
     }
 
     /** hideGui as it was before this screen hid the HUD, to put back when it closes. */

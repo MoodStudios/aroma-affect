@@ -48,6 +48,8 @@ final class DemoWalkaroundCheck {
 
     /** @return true once the check is over */
     static boolean tick(Minecraft mc, int ticks, java.util.function.Consumer<String> shot) {
+        // Once the end screen part started this check is over: the stage counter restarts with every screen
+        if (uiRunning) return false;
         MinecraftServer server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return false;
 
@@ -172,7 +174,55 @@ final class DemoWalkaroundCheck {
             case 450 -> check("horse hint goes away once Barnyard is found", com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text().isEmpty());
             case 440 -> check("feeding the horse found a scent",
                     TutorialScentCounterNetworking.getClientDetectedCount() > countBeforeHorse || countBeforeHorse >= 16);
-            case 460 -> {
+            // The end screen and the two pages it opens, as screenshots (see tickUi)
+            case 455 -> {
+                if (System.getenv("AROMAAFFECT_DEMO_SURVEY") != null) return false;
+                com.ovrtechnology.tutorial.finishscreen.client.TutorialFinishScreen.setTimeExpired(false);
+                mc.setScreen(new com.ovrtechnology.tutorial.finishscreen.client.TutorialFinishScreen());
+                uiTicks = 0;
+                uiRunning = true;
+            }
+            default -> { }
+        }
+        return false;
+    }
+
+    private static boolean uiRunning = false;
+    private static int uiTicks = 0;
+
+    /** Whether the end screen part is running; the autopilot ticks it whatever screen is open. */
+    static boolean uiRunning() {
+        return uiRunning && uiTicks < UI_END;
+    }
+
+    private static final int UI_END = 85;
+
+    /** The end screen, the Omara Core 10 page and the scents page. @return true once the check is over */
+    static boolean tickUi(Minecraft mc, java.util.function.Consumer<String> shot) {
+        switch (++uiTicks) {
+            case 1 -> check("end screen offers the Omara Core 10 page", hasButton(mc, "Explore Omara Core 10"));
+            case 45 -> {
+                shot.accept("ui_end");
+                if (mc.screen instanceof com.ovrtechnology.tutorial.finishscreen.client.TutorialFinishScreen finish) {
+                    mc.setScreen(new com.ovrtechnology.tutorial.finishscreen.client.OmaraCoreScreen(finish));
+                }
+            }
+            case 55 -> shot.accept("ui_omara");
+            case 60 -> {
+                if (mc.screen instanceof com.ovrtechnology.tutorial.finishscreen.client.OmaraCoreScreen) {
+                    com.ovrtechnology.tutorial.finishscreen.client.ExploreScentsScreen.previewHover = 0;
+                    pressButtonLabeled(mc, "Explore the Scents");
+                }
+                check("Omara page opens the scents page",
+                        mc.screen instanceof com.ovrtechnology.tutorial.finishscreen.client.ExploreScentsScreen);
+            }
+            case 70 -> shot.accept("ui_scents");
+            case 75 -> {
+                com.ovrtechnology.tutorial.finishscreen.client.ExploreScentsScreen.previewHover = -1;
+                pressButtonLabeled(mc, "Keep Playing");
+                check("Keep Playing goes back to the game", mc.screen == null);
+            }
+            case UI_END -> {
                 AromaAffect.LOGGER.info(TAG + "scents found: {}", TutorialScentCounterNetworking.getClientDetectedCount());
                 if (failures == 0) {
                     AromaAffect.LOGGER.info(TAG + "PASSED");
@@ -185,6 +235,26 @@ final class DemoWalkaroundCheck {
             default -> { }
         }
         return false;
+    }
+
+    private static boolean hasButton(Minecraft mc, String label) {
+        if (mc.screen == null) return false;
+        for (var child : mc.screen.children()) {
+            if (child instanceof net.minecraft.client.gui.components.Button button
+                    && button.getMessage().getString().contains(label)) return true;
+        }
+        return false;
+    }
+
+    private static void pressButtonLabeled(Minecraft mc, String label) {
+        if (mc.screen == null) return;
+        for (var child : mc.screen.children()) {
+            if (child instanceof net.minecraft.client.gui.components.Button button && button.active
+                    && button.getMessage().getString().contains(label)) {
+                button.onPress(new net.minecraft.client.input.MouseButtonInfo(0, 0));
+                return;
+            }
+        }
     }
 
     private static final BlockPos BEEF_CHEST = new BlockPos(9, 21, -243);
