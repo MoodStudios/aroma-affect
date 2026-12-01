@@ -41,32 +41,16 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class DemoWalkaroundGuide {
 
-    private record Hint(String id, AABB area, java.util.Set<String> scents, String text) {
-        static Hint of(String id, int x1, int y1, int z1, int x2, int y2, int z2, java.util.Set<String> scents, String text) {
-            return new Hint(id, new AABB(x1, y1, z1, x2 + 1, y2 + 1, z2 + 1), scents, text);
-        }
-    }
-
     /**
-     * What to press where a scent is, in yellow under the crosshair: just the controls, since the
-     * guide already says what to look for and where. Shown while the player is inside the area and
-     * still misses one of its scents, first match wins.
+     * Chests in the free area holding something that leads to a scent, by what they hold. The client
+     * shows "Right Click to take ..." when the player looks at one (see DemoAreaHintHud).
      */
-    private static final List<Hint> AREA_HINTS = List.of(
-            Hint.of("cake", 18, 20, -243, 35, 26, -238, java.util.Set.of("Sweet"),
-                    "Right click the cake"),
-            Hint.of("stove", 18, 20, -243, 35, 26, -238, java.util.Set.of("Savory Spice"),
-                    "Right click the stove to light it"),
-            Hint.of("beef", 4, 17, -246, 14, 26, -228, java.util.Set.of("Smoky", "Savory Spice"),
-                    "Take the beef, hold it and right click the campfire"),
-            Hint.of("stable", 70, 17, -240, 84, 28, -226, java.util.Set.of("Barnyard"),
-                    "Take an apple, hold it and right click a horse"),
-            Hint.of("flint", -7, 17, -285, 4, 26, -273, java.util.Set.of("Smoky"),
-                    "Take the flint & steel, hold it and right click the ground"),
-            Hint.of("honey", 45, 17, -275, 53, 26, -267, java.util.Set.of("Sweet"),
-                    "Take a honey bottle and hold right click to drink it"),
-            Hint.of("cat", 39, 17, -226, 48, 26, -215, java.util.Set.of("Kindred"),
-                    "Right click the cat")
+    private static final Map<net.minecraft.world.item.Item, String> CHEST_ITEMS = Map.of(
+            net.minecraft.world.item.Items.BEEF, "beef",
+            net.minecraft.world.item.Items.PORKCHOP, "beef",
+            net.minecraft.world.item.Items.APPLE, "apple",
+            net.minecraft.world.item.Items.FLINT_AND_STEEL, "flint",
+            net.minecraft.world.item.Items.HONEY_BOTTLE, "honey"
     );
 
     /** What the guide says when the player arrives, in the tutorial's dialogue box. */
@@ -100,10 +84,16 @@ public final class DemoWalkaroundGuide {
             new ScentHint("Desert", new BlockPos(-2, 23, -212), "Walk into the desert by the path.")
     );
 
-    private static final ResourceLocation NOTE_PACKET =
-            ResourceLocation.fromNamespaceAndPath(com.ovrtechnology.AromaAffect.MOD_ID, "demo_area_hint");
-    /** Client side: the area hint showing under the crosshair, or "" when none. */
-    private static volatile String clientNote = "";
+    private static final ResourceLocation CHESTS_PACKET =
+            ResourceLocation.fromNamespaceAndPath(com.ovrtechnology.AromaAffect.MOD_ID, "demo_hint_chests");
+    /** Client side: whether the player is in the free area, where the crosshair hints show. */
+    private static volatile boolean clientHintsOn = false;
+    /** Client side: the free area's chests that lead to a scent, and what they hold. */
+    private static volatile Map<BlockPos, String> clientChests = Map.of();
+    /** Players who were sent the chests, so leaving the area turns the hints off once. */
+    private static final java.util.Set<UUID> hintsOn = ConcurrentHashMap.newKeySet();
+    /** The chests found by the last scan, kept for the next player. */
+    private static Map<BlockPos, String> chests = null;
     private static final ResourceLocation SAY_PACKET =
             ResourceLocation.fromNamespaceAndPath(com.ovrtechnology.AromaAffect.MOD_ID, "demo_guide_say");
     /** Server tick at which each player who just arrived hears the guide's introduction. */
@@ -115,13 +105,13 @@ public final class DemoWalkaroundGuide {
     /** How many times each player has asked the guide since the last scent; picks the hint. */
     private static final Map<UUID, Integer> guideTurn = new ConcurrentHashMap<>();
 
-    private static final BlockPos CAKE_POS = new BlockPos(22, 22, -239);
+    public static final BlockPos CAKE_POS = new BlockPos(22, 22, -239);
     private static final BlockPos GUIDE_POS = new BlockPos(23, 20, -256);
     private static final float GUIDE_YAW = 23.0f;
     private static final String GUIDE_TAG = "aromaaffect_scent_guide";
     private static final long CAKE_COOLDOWN_MS = 5000;
     /** Furnace on the kitchen counter, used as the stove. */
-    private static final BlockPos STOVE_POS = new BlockPos(18, 22, -243);
+    public static final BlockPos STOVE_POS = new BlockPos(18, 22, -243);
     private static final int STOVE_LIT_TICKS = 20 * 12;
 
     private static final int CHECK_INTERVAL = 10;
@@ -131,7 +121,6 @@ public final class DemoWalkaroundGuide {
     private static long serverTicks = 0;
 
     /** Area hint id showing for each player, or nothing. */
-    private static final Map<UUID, String> shown = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> lastCake = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> lastStove = new ConcurrentHashMap<>();
 
@@ -168,9 +157,17 @@ public final class DemoWalkaroundGuide {
             });
         });
 
-        NetworkManager.registerReceiver(NetworkManager.Side.S2C, NOTE_PACKET, (buf, context) -> {
-            String text = buf.readUtf();
-            context.queue(() -> clientNote = text);
+        NetworkManager.registerReceiver(NetworkManager.Side.S2C, CHESTS_PACKET, (buf, context) -> {
+            boolean on = buf.readBoolean();
+            int count = buf.readVarInt();
+            Map<BlockPos, String> received = new java.util.HashMap<>();
+            for (int i = 0; i < count; i++) {
+                received.put(BlockPos.of(buf.readLong()), buf.readUtf());
+            }
+            context.queue(() -> {
+                clientChests = Map.copyOf(received);
+                clientHintsOn = on;
+            });
         });
 
         NetworkManager.registerReceiver(NetworkManager.Side.S2C, SAY_PACKET, (buf, context) -> {
@@ -249,6 +246,9 @@ public final class DemoWalkaroundGuide {
             DemoFinalArea.giveTools(player);
         }
         found.remove(player.getUUID());
+        // Scan the chests again, in case the map changed, and send them with the next check
+        chests = null;
+        hintsOn.remove(player.getUUID());
         placeCake(level);
         stoveOutAt = -1;
         setStoveLit(level, false);
@@ -257,7 +257,7 @@ public final class DemoWalkaroundGuide {
     }
 
     public static void resetPlayer(UUID playerId) {
-        shown.remove(playerId);
+        hintsOn.remove(playerId);
         found.remove(playerId);
         guideTurn.remove(playerId);
         introAt.remove(playerId);
@@ -270,12 +270,14 @@ public final class DemoWalkaroundGuide {
 
     private static void tickPlayer(ServerPlayer player, ServerLevel level) {
         UUID id = player.getUUID();
-        String current = shown.get(id);
         if (!DemoFinalArea.contains(level, player.blockPosition())) {
-            if (current != null) {
-                clear(player);
+            if (hintsOn.remove(id)) {
+                sendChests(player, false, Map.of());
             }
             return;
+        }
+        if (hintsOn.add(id)) {
+            sendChests(player, true, findChests(level));
         }
 
         String biome = level.getBiome(player.blockPosition()).unwrapKey()
@@ -283,29 +285,41 @@ public final class DemoWalkaroundGuide {
         if (!biome.equals(lastBiome.put(id, biome)) && BIOME_SCENTS.containsKey(biome)) {
             TutorialScentZoneNetworking.sendScentTrigger(player, BIOME_SCENTS.get(biome), 1.0, "biome_" + biome);
         }
-
-        Hint here = null;
-        java.util.Set<String> have = found.getOrDefault(id, java.util.Set.of());
-        for (Hint hint : AREA_HINTS) {
-            if (hint.area().contains(player.getX(), player.getY(), player.getZ()) && !have.containsAll(hint.scents())) {
-                here = hint;
-                break;
-            }
-        }
-
-        if (here != null) {
-            if (!here.id().equals(current)) {
-                shown.put(id, here.id());
-                sendNote(player, here.text());
-            }
-        } else if (current != null) {
-            clear(player);
-        }
     }
 
-    private static void clear(ServerPlayer player) {
-        shown.remove(player.getUUID());
-        sendNote(player, "");
+    /** The free area's chests and barrels holding beef, apples, flint & steel or honey. */
+    private static Map<BlockPos, String> findChests(ServerLevel level) {
+        if (chests != null) return chests;
+        Map<BlockPos, String> result = new java.util.HashMap<>();
+        for (int cx = DemoFinalArea.MIN_X >> 4; cx <= DemoFinalArea.MAX_X >> 4; cx++) {
+            for (int cz = DemoFinalArea.MIN_Z >> 4; cz <= DemoFinalArea.MAX_Z >> 4; cz++) {
+                for (net.minecraft.world.level.block.entity.BlockEntity be : level.getChunk(cx, cz).getBlockEntities().values()) {
+                    if (!(be instanceof net.minecraft.world.Container container)) continue;
+                    for (int i = 0; i < container.getContainerSize(); i++) {
+                        String kind = CHEST_ITEMS.get(container.getItem(i).getItem());
+                        if (kind != null) {
+                            result.put(be.getBlockPos().immutable(), kind);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        AromaAffect.LOGGER.info("Walkaround chests with hints: {}", result);
+        chests = Map.copyOf(result);
+        return chests;
+    }
+
+    private static void sendChests(ServerPlayer player, boolean on, Map<BlockPos, String> list) {
+        net.minecraft.network.RegistryFriendlyByteBuf buf = new net.minecraft.network.RegistryFriendlyByteBuf(
+                io.netty.buffer.Unpooled.buffer(), player.registryAccess());
+        buf.writeBoolean(on);
+        buf.writeVarInt(list.size());
+        list.forEach((pos, kind) -> {
+            buf.writeLong(pos.asLong());
+            buf.writeUtf(kind);
+        });
+        NetworkManager.sendToPlayer(player, CHESTS_PACKET, buf);
     }
 
     private static void placeCake(ServerLevel level) {
@@ -392,21 +406,21 @@ public final class DemoWalkaroundGuide {
         say(player, guide, guideHint(player));
     }
 
-    private static void sendNote(ServerPlayer player, String text) {
-        net.minecraft.network.RegistryFriendlyByteBuf buf = new net.minecraft.network.RegistryFriendlyByteBuf(
-                io.netty.buffer.Unpooled.buffer(), player.registryAccess());
-        buf.writeUtf(text);
-        NetworkManager.sendToPlayer(player, NOTE_PACKET, buf);
+    /** Client side: whether the crosshair hints are on (the player is in the free area). */
+    public static boolean clientHintsOn() {
+        return clientHintsOn;
     }
 
-    /** Client side: the area hint showing under the crosshair, or "" when none. */
-    public static String getClientNote() {
-        return clientNote;
+    /** Client side: what the chest at a spot holds ("beef", "apple", "flint", "honey"), or null. */
+    @org.jetbrains.annotations.Nullable
+    public static String clientChestAt(BlockPos pos) {
+        return clientChests.get(pos);
     }
 
-    /** Client side: forgets the hint when the player leaves the world. */
+    /** Client side: forgets the hints when the player leaves the world. */
     public static void clearClientNote() {
-        clientNote = "";
+        clientHintsOn = false;
+        clientChests = Map.of();
     }
 
     /** Opens the tutorial's dialogue box with the guide saying the text, instead of a corner popup. */

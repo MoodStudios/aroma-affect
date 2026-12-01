@@ -1,21 +1,58 @@
 package com.ovrtechnology.tutorial.demo.client;
 
+import com.ovrtechnology.network.TutorialScentCounterNetworking;
 import com.ovrtechnology.tutorial.demo.DemoWalkaroundGuide;
+import com.ovrtechnology.tutorial.oliver.TutorialOliverEntity;
 import dev.architectury.event.events.client.ClientGuiEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
- * The walkaround's area hints: what to press, in yellow under the crosshair, the same way the
- * tutorial says "Right Click to equip your Nose".
+ * The walkaround's hints under the crosshair: a mouse icon and "Right Click to ..." for what the
+ * player is looking at, while that thing still has a scent to give. Looking at the beef chest says
+ * "Right Click to take beef", looking at a campfire with the beef in hand "Right Click to cook beef".
  */
 public final class DemoAreaHintHud {
 
     private static final float FADE_SPEED = 0.15f;
+    private static final int YELLOW = 0xFFFF00;
+    private static final int ICON_W = 8;
+    private static final int ICON_H = 11;
+
+    private static final Set<Item> RAW_MEAT = Set.of(Items.BEEF, Items.PORKCHOP, Items.CHICKEN, Items.MUTTON);
+    private static final Map<String, Item> CHEST_ITEM = Map.of(
+            "beef", Items.BEEF, "apple", Items.APPLE, "flint", Items.FLINT_AND_STEEL, "honey", Items.HONEY_BOTTLE);
+    private static final Map<String, String> CHEST_SCENT = Map.of(
+            "beef", "Smoky", "apple", "Barnyard", "flint", "Smoky", "honey", "Sweet");
+    private static final Map<String, String> CHEST_TEXT = Map.of(
+            "beef", "Right Click to take beef", "apple", "Right Click to take apples",
+            "flint", "Right Click to take flint & steel", "honey", "Right Click to take honey");
+
+    /** A hint: the words and whether the mouse icon goes in front. */
+    public record Hint(String text, boolean mouse) {
+        static final Hint NONE = new Hint("", false);
+    }
 
     private static boolean initialized = false;
     private static float opacity = 0.0f;
-    private static String shown = "";
+    private static Hint shown = Hint.NONE;
 
     private DemoAreaHintHud() {
     }
@@ -26,19 +63,98 @@ public final class DemoAreaHintHud {
         ClientGuiEvent.RENDER_HUD.register((graphics, tickCounter) -> render(graphics));
     }
 
+    /** The hint for what the player is looking at and holding right now, or one with empty text. */
+    public static Hint currentHint() {
+        Minecraft mc = Minecraft.getInstance();
+        Player player = mc.player;
+        if (player == null || mc.level == null || !DemoWalkaroundGuide.clientHintsOn()) return Hint.NONE;
+        List<String> have = TutorialScentCounterNetworking.getClientDetectedScents();
+        ItemStack held = player.getMainHandItem();
+        HitResult hit = mc.hitResult;
+
+        if (hit instanceof EntityHitResult entityHit) {
+            Entity entity = entityHit.getEntity();
+            if (entity instanceof TutorialOliverEntity) return new Hint("Right Click for a hint", true);
+            if (entity instanceof AbstractHorse && !have.contains("Barnyard")) {
+                return held.is(Items.APPLE) ? new Hint("Right Click to feed the horse", true)
+                        : new Hint("Horses love apples", false);
+            }
+            if (entity instanceof net.minecraft.world.entity.animal.Cat && !have.contains("Kindred")) {
+                return new Hint("Right Click to pet the cat", true);
+            }
+        }
+
+        if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) {
+            BlockPos pos = blockHit.getBlockPos();
+            BlockState state = mc.level.getBlockState(pos);
+            if (pos.equals(DemoWalkaroundGuide.CAKE_POS) && state.is(Blocks.CAKE) && !have.contains("Sweet")) {
+                return new Hint("Right Click to eat cake", true);
+            }
+            if (pos.equals(DemoWalkaroundGuide.STOVE_POS) && !have.contains("Savory Spice")) {
+                return new Hint("Right Click to light the stove", true);
+            }
+            String chest = DemoWalkaroundGuide.clientChestAt(pos);
+            if (chest != null && !have.contains(CHEST_SCENT.get(chest)) && !carries(player, CHEST_ITEM.get(chest))) {
+                return new Hint(CHEST_TEXT.get(chest), true);
+            }
+            if (!have.contains("Smoky")) {
+                if (state.getBlock() instanceof CampfireBlock && state.getValue(CampfireBlock.LIT)
+                        && RAW_MEAT.contains(held.getItem())) {
+                    return new Hint("Right Click to cook beef", true);
+                }
+                if (held.is(Items.FLINT_AND_STEEL)) return new Hint("Right Click to light a fire", true);
+            }
+        }
+
+        if (held.is(Items.HONEY_BOTTLE) && !have.contains("Sweet")) {
+            return new Hint("Hold Right Click to drink honey", true);
+        }
+        return Hint.NONE;
+    }
+
+    private static boolean carries(Player player, Item item) {
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (inventory.getItem(i).is(item)) return true;
+        }
+        return false;
+    }
+
     private static void render(GuiGraphics graphics) {
         Minecraft mc = Minecraft.getInstance();
-        String text = DemoWalkaroundGuide.getClientNote();
-        if (!text.isEmpty()) shown = text;
-        opacity = text.isEmpty() ? Math.max(0.0f, opacity - FADE_SPEED) : Math.min(1.0f, opacity + FADE_SPEED);
-        if (opacity <= 0.02f || shown.isEmpty()) return;
+        Hint hint = currentHint();
+        if (!hint.text().isEmpty()) shown = hint;
+        opacity = hint.text().isEmpty() ? Math.max(0.0f, opacity - FADE_SPEED) : Math.min(1.0f, opacity + FADE_SPEED);
+        if (opacity <= 0.02f || shown.text().isEmpty()) return;
         if (mc.player == null || mc.screen != null || mc.options.hideGui) return;
 
-        int width = mc.font.width(shown);
+        int textW = mc.font.width(shown.text());
+        int iconSpace = shown.mouse() ? ICON_W + 5 : 0;
+        int width = iconSpace + textW;
         int x = (graphics.guiWidth() - width) / 2;
         int y = graphics.guiHeight() / 2 + 30;
         int alpha = (int) (opacity * 0xFF);
-        graphics.fill(x - 6, y - 4, x + width + 6, y + 12, ((int) (opacity * 0xAA) << 24));
-        graphics.drawString(mc.font, shown, x, y, (alpha << 24) | 0xFFFF00, true);
+        graphics.fill(x - 6, y - 5, x + width + 6, y + 13, ((int) (opacity * 0xAA) << 24));
+        if (shown.mouse()) drawMouse(graphics, x, y - 2, alpha);
+        graphics.drawString(mc.font, shown.text(), x + iconSpace, y, (alpha << 24) | YELLOW, true);
+    }
+
+    /** A small mouse with the right button lit, like the icons Jerry sent. */
+    private static void drawMouse(GuiGraphics g, int x, int y, int alpha) {
+        int white = (alpha << 24) | 0xFFFFFF;
+        int yellow = (alpha << 24) | 0xFFC21A;
+        int dark = (alpha << 24) | 0x1E1E1E;
+        // Body
+        g.fill(x + 1, y + 1, x + ICON_W - 1, y + ICON_H - 1, dark);
+        // Right button
+        g.fill(x + 4, y + 1, x + ICON_W - 1, y + 5, yellow);
+        // Outline, corners left out so it reads round
+        g.fill(x + 1, y, x + ICON_W - 1, y + 1, white);
+        g.fill(x + 1, y + ICON_H - 1, x + ICON_W - 1, y + ICON_H, white);
+        g.fill(x, y + 1, x + 1, y + ICON_H - 1, white);
+        g.fill(x + ICON_W - 1, y + 1, x + ICON_W, y + ICON_H - 1, white);
+        // Split between the buttons and under them
+        g.fill(x + 3, y + 1, x + 4, y + 5, white);
+        g.fill(x + 1, y + 5, x + ICON_W - 1, y + 6, white);
     }
 }

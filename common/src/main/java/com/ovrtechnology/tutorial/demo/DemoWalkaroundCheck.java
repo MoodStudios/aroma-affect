@@ -101,10 +101,22 @@ final class DemoWalkaroundCheck {
                 shot.accept("walk_guide");
             }
             case 200 -> mc.setScreen(null);
+            case 210 -> onServer(server, player -> {
+                ServerLevel level = level(player);
+                player.teleportTo(level, 11.5, standingY(level, 11, -243, 20), -242.5, Set.of(), 90.0F, 20.0F, false);
+            });
+            case 220 -> onServer(server, player -> lookAt(player, Vec3.atCenterOf(BEEF_CHEST)));
+            case 240 -> {
+                AromaAffect.LOGGER.info(TAG + "beef chest hint: '{}'", com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text());
+                check("looking at the beef chest says to take the beef", com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text().equals("Right Click to take beef"));
+                shot.accept("walk_beef_chest");
+            }
             case 260 -> onServer(server, player ->
                     player.teleportTo(level(player), 25.5, 21, -239.5, Set.of(), 90.0F, 25.0F, false));
+            case 280 -> onServer(server, player -> lookAt(player, Vec3.atCenterOf(CAKE)));
             case 300 -> {
-                check("kitchen hint says what to press", DemoWalkaroundGuide.getClientNote().equals("Right click the cake"));
+                AromaAffect.LOGGER.info(TAG + "cake hint: '{}'", com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text());
+                check("looking at the cake says what to press", com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text().equals("Right Click to eat cake"));
                 countBeforeCake = TutorialScentCounterNetworking.getClientDetectedCount();
                 onServer(server, player -> {
                     BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(CAKE), Direction.EAST, CAKE, false);
@@ -123,27 +135,41 @@ final class DemoWalkaroundCheck {
                         || countBeforeCake >= 16);
                 check("cake and stove found two scents", TutorialScentCounterNetworking.getClientDetectedCount() >= countBeforeCake + 2
                         || countBeforeCake >= 15);
-                check("kitchen hint goes away with both kitchen scents found", DemoWalkaroundGuide.getClientNote().isEmpty());
+                check("cake hint goes away once Sweet is found", com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text().isEmpty());
                 check("no furnace screen", mc.screen == null);
                 onServer(server, player -> check("cake is still whole", level(player).getBlockState(CAKE).is(Blocks.CAKE)));
                 shot.accept("walk_kitchen");
             }
             case 360 -> onServer(server, player ->
                     player.teleportTo(level(player), 77.5, standingY(level(player), 77, -236, 20), -235.5, Set.of(), -90.0F, 15.0F, false));
+            // Closest horse, stepped next to it so the crosshair lands on it, with an apple in hand
+            case 380 -> onServer(server, player -> {
+                List<Horse> horses = level(player).getEntitiesOfClass(Horse.class, player.getBoundingBox().inflate(12));
+                if (horses.isEmpty()) return;
+                Horse horse = horses.get(0);
+                horse.setNoAi(true);
+                Vec3 at = horse.position();
+                player.teleportTo(level(player), at.x + 2.0, at.y, at.z, Set.of(), player.getYRot(), 0.0F, false);
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.APPLE));
+            });
+            case 390 -> onServer(server, player -> {
+                List<Horse> horses = level(player).getEntitiesOfClass(Horse.class, player.getBoundingBox().inflate(6));
+                if (!horses.isEmpty()) lookAt(player, horses.get(0).getBoundingBox().getCenter());
+            });
             case 400 -> {
                 countBeforeHorse = TutorialScentCounterNetworking.getClientDetectedCount();
-                check("stable hint is showing", DemoWalkaroundGuide.getClientNote().contains("horse"));
+                AromaAffect.LOGGER.info(TAG + "horse hint: '{}'", com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text());
+                check("looking at a horse with an apple says to feed it", com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text().equals("Right Click to feed the horse"));
                 shot.accept("walk_stable");
                 onServer(server, player -> {
                     List<Horse> horses = level(player).getEntitiesOfClass(Horse.class, player.getBoundingBox().inflate(12));
                     check("there is a horse to feed", !horses.isEmpty());
                     if (!horses.isEmpty()) {
-                        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.APPLE));
                         player.interactOn(horses.get(0), InteractionHand.MAIN_HAND);
                     }
                 });
             }
-            case 450 -> check("stable hint goes away once Barnyard is found", DemoWalkaroundGuide.getClientNote().isEmpty());
+            case 450 -> check("horse hint goes away once Barnyard is found", com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text().isEmpty());
             case 440 -> check("feeding the horse found a scent",
                     TutorialScentCounterNetworking.getClientDetectedCount() > countBeforeHorse || countBeforeHorse >= 16);
             case 460 -> {
@@ -159,6 +185,12 @@ final class DemoWalkaroundCheck {
             default -> { }
         }
         return false;
+    }
+
+    private static final BlockPos BEEF_CHEST = new BlockPos(9, 21, -243);
+
+    static void lookAt(net.minecraft.server.level.ServerPlayer player, Vec3 target) {
+        player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, target);
     }
 
     static List<Villager> guides(ServerLevel level) {

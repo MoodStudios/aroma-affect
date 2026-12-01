@@ -21,10 +21,10 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class DemoFinalArea {
 
-    private static final int MIN_X = -45;
-    private static final int MAX_X = 90;
-    private static final int MIN_Z = -305;
-    private static final int MAX_Z = -195;
+    static final int MIN_X = -45;
+    static final int MAX_X = 90;
+    static final int MIN_Z = -305;
+    static final int MAX_Z = -195;
 
     private static final long MINE_SCENT_COOLDOWN_MS = 3000;
     private static final Map<UUID, Long> lastMineScent = new ConcurrentHashMap<>();

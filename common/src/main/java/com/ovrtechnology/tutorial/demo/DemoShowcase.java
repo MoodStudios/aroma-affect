@@ -124,7 +124,7 @@ final class DemoShowcase {
     }
 
     private static void log(Minecraft mc, String where) {
-        AromaAffect.LOGGER.info(TAG + "{}: hint='{}' scents={} {}", where, DemoWalkaroundGuide.getClientNote(),
+        AromaAffect.LOGGER.info(TAG + "{}: hint='{}' scents={} {}", where, com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text(),
                 TutorialScentCounterNetworking.getClientDetectedCount(),
                 TutorialScentCounterNetworking.getClientDetectedScents());
     }

@@ -172,6 +172,9 @@ public class TutorialIntroScreen extends Screen {
         if (!showLogo) {
             // Only the button, low on the screen so the video stays clear
             buttonY = this.height - buttonsH - Math.max(24, this.height / 8);
+        } else if (background) {
+            // Under the video's own titles (the Omara Core 10 one glows down to about 72% of the height)
+            buttonY = Math.max(buttonY, Math.min(Math.round(this.height * 0.80f), this.height - buttonsH - 8));
         }
 
         if (walkaroundButton == null) {
