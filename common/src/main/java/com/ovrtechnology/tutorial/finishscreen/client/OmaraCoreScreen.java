@@ -43,7 +43,7 @@ public class OmaraCoreScreen extends OvrInfoScreen {
 
     private static final String[][] HOW_IT_WORKS = {
             {"Part of the game", "Scent follows what happens in", "the game, not screen guesses."},
-            {"Fast in. Fast out.", "Scent clears in about two seconds.", "None noticeable at 2 ft in testing."},
+            {"Fast in. Fast out.", "Perceived in 1 s, clears in 1 s.", "No lingering scent at 2 ft in testing."},
             {"Built for the whole game", "10 cartridges, about 120", "hours of scent use."},
             {"Made for your desktop", "Adjustable throw aims scent", "at you, not the room."},
             {"Wired or wireless", "USB, Bluetooth or Wi-Fi.", "No setup rebuild."},
@@ -92,15 +92,15 @@ public class OmaraCoreScreen extends OvrInfoScreen {
 
         // Price
         int py = top + 75;
-        slot(g, left, py, left + DEVICE_TEX_W + 2, py + 42, 0xFF6E6E6E);
+        slot(g, left, py, left + DEVICE_TEX_W + 2, py + 43, 0xFF6E6E6E);
         text(g, "$179", left + 4, py + 3, 1.5f, 0xFFFFFF55, true);
         text(g, "launch bundle", left + 8 + font().width("$179") * 1.5f, py + 7, 0.7f, 0xFFFFFFFF, false);
         text(g, "Reserve today for $20,", left + 4, py + 16, 0.6f, 0xFFF0F0F0, false);
         text(g, "the other $159 in early 2027", left + 4, py + 22.5f, 0.6f, 0xFFF0F0F0, false);
         text(g, "Scan to reserve >", left + 4, py + 32, 0.6f, 0xFF55FF55, false);
-        // Three modules of white around the code, which is drawn 1:1
-        g.fill(left + 107, py + 1, left + 146, py + 40, 0xFFFFFFFF);
-        image(g, PRODUCT_QR, left + 110, py + 4, QR_TEX, QR_TEX, QR_TEX);
+        // Four modules of white around the code (the QR quiet zone), which is drawn 1:1
+        g.fill(left + 105, py + 1, left + 146, py + 42, 0xFFFFFFFF);
+        image(g, PRODUCT_QR, left + 109, py + 5, QR_TEX, QR_TEX, QR_TEX);
 
         // Tech specs
         int sx = left + 158;
