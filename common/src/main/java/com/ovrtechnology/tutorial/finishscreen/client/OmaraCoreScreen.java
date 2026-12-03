@@ -33,17 +33,17 @@ public class OmaraCoreScreen extends OvrInfoScreen {
             {"Time to clear", "1000 ms"},
             {"Diffusing distance", "Up to 24 in (61 cm)"},
             {"Ready time", "About 10 s once connected"},
-            {"Connectivity", "Wi-Fi, Bluetooth or serial"},
+            {"Connectivity", "Wi-Fi, Bluetooth or USB"},
             {"Power", "Wired (wall AC)"},
             {"Size", "About 6 x 6 in (15 x 15 cm)"},
             {"Weight", "About 2 lb (0.9 kg)"},
-            {"Cartridge life", "About 120 hours"},
+            {"Scent use", "About 120 hours"},
             {"Works with", "PC games and mods"},
     };
 
     private static final String[][] HOW_IT_WORKS = {
             {"Part of the game", "Scent follows what happens in", "the game, not screen guesses."},
-            {"Fast in. Fast out.", "Scent fades in about two seconds.", "None lingers at two feet."},
+            {"Fast in. Fast out.", "Scent clears in about two seconds.", "None noticeable at 2 ft in testing."},
             {"Built for the whole game", "10 cartridges, about 120", "hours of scent use."},
             {"Made for your desktop", "Adjustable throw aims scent", "at you, not the room."},
             {"Wired or wireless", "USB, Bluetooth or Wi-Fi.", "No setup rebuild."},
@@ -85,20 +85,22 @@ public class OmaraCoreScreen extends OvrInfoScreen {
 
         // Device
         text(g, "Omara Core 10", left, top, 0.7f, LABEL, false);
-        slot(g, left, top + 8, left + 150, top + 73, DEVICE_BG);
-        image(g, DEVICE, left + 1, top + 9, 148, DEVICE_TEX_W, DEVICE_TEX_H);
-        rightAligned(g, "Render, final product may change", left + 150, top + 1.5f, 0.45f, 0xFF6A6A6A);
+        // Drawn 1:1 on the canvas so the pixels stay even
+        slot(g, left, top + 8, left + DEVICE_TEX_W + 2, top + 8 + DEVICE_TEX_H + 2, DEVICE_BG);
+        image(g, DEVICE, left + 1, top + 9, DEVICE_TEX_W, DEVICE_TEX_W, DEVICE_TEX_H);
+        rightAligned(g, "Render, final product may change", left + DEVICE_TEX_W + 2, top + 1.5f, 0.45f, 0xFF6A6A6A);
 
         // Price
-        int py = top + 76;
-        slot(g, left, py, left + 150, py + 40, 0xFF9A9A9A);
+        int py = top + 75;
+        slot(g, left, py, left + DEVICE_TEX_W + 2, py + 42, 0xFF6E6E6E);
         text(g, "$179", left + 4, py + 3, 1.5f, 0xFFFFFF55, true);
         text(g, "launch bundle", left + 8 + font().width("$179") * 1.5f, py + 7, 0.7f, 0xFFFFFFFF, false);
         text(g, "Reserve today for $20,", left + 4, py + 16, 0.6f, 0xFFF0F0F0, false);
         text(g, "the other $159 in early 2027", left + 4, py + 22.5f, 0.6f, 0xFFF0F0F0, false);
-        text(g, "Scan to reserve >", left + 4, py + 31, 0.6f, 0xFF55FF55, false);
-        g.fill(left + 111, py + 2, left + 148, py + 38, 0xFFFFFFFF);
-        image(g, PRODUCT_QR, left + 113, py + 4, 33, QR_TEX, QR_TEX);
+        text(g, "Scan to reserve >", left + 4, py + 32, 0.6f, 0xFF55FF55, false);
+        // Three modules of white around the code, which is drawn 1:1
+        g.fill(left + 107, py + 1, left + 146, py + 40, 0xFFFFFFFF);
+        image(g, PRODUCT_QR, left + 110, py + 4, QR_TEX, QR_TEX, QR_TEX);
 
         // Tech specs
         int sx = left + 158;
@@ -117,7 +119,7 @@ public class OmaraCoreScreen extends OvrInfoScreen {
         text(g, "and the Omara Scent Studio app", sx, boxY + 13, 0.6f, 0xFF202020, false);
 
         // How it works
-        int hy = py + 44;
+        int hy = py + 45;
         text(g, "How it works", left, hy, 0.7f, LABEL, false);
         int cardW = (CANVAS_W - 31 - left - 8) / 3;
         for (int i = 0; i < HOW_IT_WORKS.length; i++) {
