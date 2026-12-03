@@ -102,8 +102,16 @@ public final class DemoAreaHintHud {
                         && RAW_MEAT.contains(held.getItem())) {
                     return new Hint("Right Click to cook beef", true);
                 }
-                if (held.is(Items.FLINT_AND_STEEL)) return new Hint("Right Click to light a fire", true);
+                if (held.is(Items.FLINT_AND_STEEL) && pos.equals(DemoWalkaroundGuide.FLINT_CAMPFIRE)
+                        && state.getBlock() instanceof CampfireBlock && !state.getValue(CampfireBlock.LIT)) {
+                    return new Hint("Right Click to light the campfire", true);
+                }
             }
+        }
+
+        if (held.is(Items.FLINT_AND_STEEL) && !have.contains("Smoky")) {
+            // The flint & steel only works on the campfire next to its chest
+            return new Hint("Light the campfire next to the chest", false);
         }
 
         if (held.is(Items.HONEY_BOTTLE) && !have.contains("Sweet")) {

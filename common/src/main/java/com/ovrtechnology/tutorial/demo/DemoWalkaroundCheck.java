@@ -174,8 +174,55 @@ final class DemoWalkaroundCheck {
             case 450 -> check("horse hint goes away once Barnyard is found", com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text().isEmpty());
             case 440 -> check("feeding the horse found a scent",
                     TutorialScentCounterNetworking.getClientDetectedCount() > countBeforeHorse || countBeforeHorse >= 16);
+            // Flint & steel: the campfire by its chest starts out, and it lights only that campfire
+            case 455 -> onServer(server, player -> {
+                ServerLevel level = level(player);
+                check("sign on the flint chest says to light the campfire",
+                        level.getBlockEntity(DemoWalkaroundGuide.FLINT_SIGN) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign
+                                && sign.getFrontText().getMessage(1, false).getString().equals("Light the")
+                                && sign.getFrontText().getMessage(2, false).getString().equals("Campfire"));
+                check("campfire by the flint chest starts out",
+                        !level.getBlockState(DemoWalkaroundGuide.FLINT_CAMPFIRE).getValue(net.minecraft.world.level.block.CampfireBlock.LIT));
+                player.teleportTo(level, -2.5, standingY(level, -2, -276, 20), -275.5, Set.of(), 180.0F, 30.0F, false);
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FLINT_AND_STEEL));
+            });
+            case 465 -> onServer(server, player -> {
+                guideBehind(player);
+                lookAt(player, Vec3.atCenterOf(FALLEN_LOG).add(0, 0.5, 0));
+            });
+            case 475 -> {
+                String hint = com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text();
+                AromaAffect.LOGGER.info(TAG + "flint on the fallen log hint: '{}'", hint);
+                check("flint & steel away from the campfire says to light the campfire", hint.equals("Light the campfire next to the chest"));
+                shot.accept("walk_flint_log");
+                onServer(server, player -> {
+                    BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(FALLEN_LOG).add(0, 0.5, 0), Direction.UP, FALLEN_LOG, false);
+                    player.gameMode.useItemOn(player, level(player), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+                    check("flint & steel does not set the fallen log on fire", !level(player).getBlockState(FALLEN_LOG.above()).is(Blocks.FIRE));
+                    guideBehind(player);
+                    lookAt(player, Vec3.atCenterOf(DemoWalkaroundGuide.FLINT_CAMPFIRE));
+                });
+            }
+            case 485 -> {
+                String hint = com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text();
+                AromaAffect.LOGGER.info(TAG + "flint on the campfire hint: '{}'", hint);
+                check("looking at the campfire with flint & steel says to light it", hint.equals("Right Click to light the campfire"));
+                onServer(server, player -> {
+                    BlockPos fire = DemoWalkaroundGuide.FLINT_CAMPFIRE;
+                    BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(fire), Direction.SOUTH, fire, false);
+                    player.gameMode.useItemOn(player, level(player), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+                    check("flint & steel lights the campfire",
+                            level(player).getBlockState(fire).getValue(net.minecraft.world.level.block.CampfireBlock.LIT));
+                });
+            }
+            case 490 -> onServer(server, player -> guideBehind(player));
+            case 495 -> {
+                check("lighting the campfire found Smoky", TutorialScentCounterNetworking.getClientDetectedScents().contains("Smoky"));
+                check("flint hint goes away once Smoky is found", com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text().isEmpty());
+                shot.accept("walk_flint_campfire");
+            }
             // The end screen and the two pages it opens, as screenshots (see tickUi)
-            case 455 -> {
+            case 498 -> {
                 if (System.getenv("AROMAAFFECT_DEMO_SURVEY") != null) return false;
                 com.ovrtechnology.tutorial.finishscreen.client.TutorialFinishScreen.setTimeExpired(false);
                 mc.setScreen(new com.ovrtechnology.tutorial.finishscreen.client.TutorialFinishScreen());
@@ -258,6 +305,16 @@ final class DemoWalkaroundCheck {
     }
 
     private static final BlockPos BEEF_CHEST = new BlockPos(9, 21, -243);
+    /** A block of the fallen log the flint & steel chest sits on. */
+    private static final BlockPos FALLEN_LOG = new BlockPos(-1, 20, -278);
+
+    /** Puts the following guide behind the player, so it is not what the crosshair lands on. */
+    private static void guideBehind(net.minecraft.server.level.ServerPlayer player) {
+        for (var guide : level(player).getEntitiesOfClass(com.ovrtechnology.tutorial.oliver.TutorialOliverEntity.class,
+                player.getBoundingBox().inflate(24))) {
+            guide.teleportTo(player.getX(), player.getY(), player.getZ() + 3);
+        }
+    }
 
     static void lookAt(net.minecraft.server.level.ServerPlayer player, Vec3 target) {
         player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, target);

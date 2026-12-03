@@ -65,23 +65,26 @@ public final class DemoWalkaroundGuide {
     /** One hint per scent: where to find it and what to do there. The guide only gives the ones still missing. */
     private record ScentHint(String scent, BlockPos at, String text) {}
 
+    // Places only, no compass directions: players have no compass. The big house is in the middle,
+    // the little pond with the beach next to where the guide waits, the ore rocks and the lava pool
+    // past it, the snow, the stable and the swamp on the far side, the forest, desert and jungle.
     private static final List<ScentHint> SCENT_HINTS = List.of(
-            new ScentHint("Sweet", new BlockPos(22, 22, -239), "Something sweet is on the kitchen counter of the big house. Right click the cake!"),
+            new ScentHint("Sweet", new BlockPos(22, 22, -239), "There's a cake on the kitchen counter of the big house. Right click it!"),
             new ScentHint("Savory Spice", new BlockPos(18, 22, -243), "Light the stove in the kitchen of the big house and get cozy."),
-            new ScentHint("Timber", new BlockPos(9, 21, -243), "Wooden chests smell of timber. Walk up to one and look at it."),
-            new ScentHint("Barnyard", new BlockPos(77, 20, -235), "The horses at the stable love apples. Grab one from the chest and feed them."),
-            new ScentHint("Kindred", new BlockPos(44, 20, -223), "The cat in the little house would love some attention. Right click it."),
-            new ScentHint("Smoky", new BlockPos(-7, 19, -273), "Find the lava, or the flint & steel in the chest by the campfire."),
-            new ScentHint("Machina", new BlockPos(8, 20, -293), "Mine the red redstone ore with your pickaxe."),
-            new ScentHint("Terra Silva", new BlockPos(-2, 21, -290), "Mine the iron, gold or coal ores with your pickaxe."),
-            new ScentHint("Evergreen", new BlockPos(-6, 21, -251), "Look for the foxes among the trees, or pick some sweet berries."),
-            new ScentHint("Floral", new BlockPos(56, 20, -233), "Pick some flowers from the meadow."),
-            new ScentHint("Marine", new BlockPos(25, 19, -276), "Go touch the water."),
-            new ScentHint("Beach", new BlockPos(18, 20, -276), "Walk on the sand of the beach by the water."),
-            new ScentHint("Winter", new BlockPos(60, 20, -282), "Feeling warm? Find the snow, where the polar bears live."),
-            new ScentHint("Petrichor", new BlockPos(54, 20, -222), "Walk into the swamp."),
-            new ScentHint("Citrus", new BlockPos(18, 20, -204), "Visit the jungle, where the pandas and parrots are."),
-            new ScentHint("Desert", new BlockPos(-2, 23, -212), "Walk into the desert by the path.")
+            new ScentHint("Timber", new BlockPos(9, 21, -243), "Wooden chests smell of timber. Walk up to the chest by the campfire next to the big house and look at it."),
+            new ScentHint("Barnyard", new BlockPos(77, 20, -235), "The horses at the stable love apples. Grab one from the chest at the stable and feed them."),
+            new ScentHint("Kindred", new BlockPos(44, 20, -223), "The cat in the little house by the swamp would love some attention. Right click it."),
+            new ScentHint("Smoky", new BlockPos(-3, 20, -278), "Next to the lava pool by the ore rocks there's a chest on a fallen log. Take the flint & steel from it and light the campfire beside it."),
+            new ScentHint("Machina", new BlockPos(8, 20, -293), "Mine the red redstone ore at the ore rocks, by the lava pool."),
+            new ScentHint("Terra Silva", new BlockPos(-2, 21, -290), "Mine the iron, gold or coal ore at the ore rocks, by the lava pool."),
+            new ScentHint("Evergreen", new BlockPos(-6, 21, -251), "Look for the foxes in the forest beside the big house, or pick some sweet berries there."),
+            new ScentHint("Floral", new BlockPos(56, 20, -233), "Pick some flowers from the meadow by the stable."),
+            new ScentHint("Marine", new BlockPos(25, 19, -276), "Go touch the water of the little pond near where we met."),
+            new ScentHint("Beach", new BlockPos(18, 20, -276), "Walk on the sand of the little beach by the pond, near where we met."),
+            new ScentHint("Winter", new BlockPos(60, 20, -282), "Feeling warm? Find the snowy corner where the polar bears live."),
+            new ScentHint("Petrichor", new BlockPos(54, 20, -222), "Walk into the swamp next to the cat's little house."),
+            new ScentHint("Citrus", new BlockPos(18, 20, -204), "Visit the jungle next to the desert, where the pandas and parrots are."),
+            new ScentHint("Desert", new BlockPos(-2, 23, -212), "Follow the path into the desert, next to the jungle.")
     );
 
     private static final ResourceLocation CHESTS_PACKET =
@@ -106,6 +109,13 @@ public final class DemoWalkaroundGuide {
     private static final Map<UUID, Integer> guideTurn = new ConcurrentHashMap<>();
 
     public static final BlockPos CAKE_POS = new BlockPos(22, 22, -239);
+    /**
+     * Campfire next to the flint & steel chest (on the fallen log by the lava pool). It starts out,
+     * and the flint & steel only lights this one, so its use is clear and nothing else burns.
+     */
+    public static final BlockPos FLINT_CAMPFIRE = new BlockPos(-3, 20, -278);
+    /** Sign on the flint & steel chest. */
+    public static final BlockPos FLINT_SIGN = new BlockPos(-1, 22, -281);
     private static final BlockPos GUIDE_POS = new BlockPos(23, 20, -256);
     private static final float GUIDE_YAW = 23.0f;
     private static final String GUIDE_TAG = "aromaaffect_scent_guide";
@@ -203,6 +213,11 @@ public final class DemoWalkaroundGuide {
         });
 
         InteractionEvent.RIGHT_CLICK_BLOCK.register((player, hand, pos, direction) -> {
+            if (player.getItemInHand(hand).is(net.minecraft.world.item.Items.FLINT_AND_STEEL) && !pos.equals(FLINT_CAMPFIRE)
+                    && (player.level().isClientSide() ? clientHintsOn() : hintsOn.contains(player.getUUID()))) {
+                // In the free area the flint & steel only lights the campfire by its chest
+                return InteractionResult.FAIL;
+            }
             if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
             if (!(serverPlayer.level() instanceof ServerLevel level) || !TutorialModule.isActive(level)) return InteractionResult.PASS;
             if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
@@ -252,6 +267,7 @@ public final class DemoWalkaroundGuide {
         placeCake(level);
         stoveOutAt = -1;
         setStoveLit(level, false);
+        putOutFlintCampfire(level);
         ensureGuide(level).setFollowing(player);
         introAt.put(player.getUUID(), serverTicks + INTRO_DELAY_TICKS);
     }
@@ -320,6 +336,24 @@ public final class DemoWalkaroundGuide {
             buf.writeUtf(kind);
         });
         NetworkManager.sendToPlayer(player, CHESTS_PACKET, buf);
+    }
+
+    /** Puts out the campfire by the flint & steel chest, so the next visitor has something to light. */
+    private static void putOutFlintCampfire(ServerLevel level) {
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(FLINT_CAMPFIRE);
+        if (state.getBlock() instanceof net.minecraft.world.level.block.CampfireBlock
+                && state.getValue(net.minecraft.world.level.block.CampfireBlock.LIT)) {
+            level.setBlock(FLINT_CAMPFIRE, state.setValue(net.minecraft.world.level.block.CampfireBlock.LIT, false), 3);
+        }
+        // The map's sign over the chest said "Burn the Logs", which sent players to the fallen log
+        if (level.getBlockEntity(FLINT_SIGN) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign) {
+            net.minecraft.world.level.block.entity.SignText text = sign.getFrontText()
+                    .setMessage(0, net.minecraft.network.chat.Component.empty())
+                    .setMessage(1, net.minecraft.network.chat.Component.literal("Light the"))
+                    .setMessage(2, net.minecraft.network.chat.Component.literal("Campfire"))
+                    .setMessage(3, net.minecraft.network.chat.Component.empty());
+            sign.setText(text, true);
+        }
     }
 
     private static void placeCake(ServerLevel level) {
@@ -443,7 +477,7 @@ public final class DemoWalkaroundGuide {
     }
 
     /**
-     * A hint for the closest scent the player hasn't found yet, with which way to go. Talking
+     * A hint for the closest scent the player hasn't found yet, naming the place. Talking
      * again right away gives the next closest one, so a player stuck on one can ask for another.
      */
     private static String guideHint(ServerPlayer player) {
@@ -460,21 +494,14 @@ public final class DemoWalkaroundGuide {
         int index = guideTurn.merge(player.getUUID(), 1, Integer::sum) - 1;
         ScentHint hint = missing.get(index % missing.size());
         String left = missing.size() == 1 ? "Just one scent left: " : missing.size() + " scents left. ";
-        return left + hint.scent() + ": " + hint.text() + " " + direction(here, hint.at());
+        return left + hint.scent() + ": " + hint.text() + nearby(here, hint.at());
     }
 
-    /** "About 40 blocks to the north-east", or "Right around here." */
-    private static String direction(BlockPos from, BlockPos to) {
+    /** "It's right around here." when the place is close; otherwise the hint's place name says where. */
+    private static String nearby(BlockPos from, BlockPos to) {
         double dx = to.getX() - from.getX();
         double dz = to.getZ() - from.getZ();
-        int distance = (int) Math.round(Math.sqrt(dx * dx + dz * dz));
-        if (distance < 8) return "It's right around here.";
-        // Minecraft: north is -Z, east is +X
-        String[] names = {"east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"};
-        double angle = Math.toDegrees(Math.atan2(dz, dx));
-        int octant = (int) Math.round(angle / 45.0);
-        String way = names[((octant % 8) + 8) % 8];
-        return "About " + (distance + 4) / 5 * 5 + " blocks to the " + way + ".";
+        return dx * dx + dz * dz < 8 * 8 ? " It's right around here." : "";
     }
 
     // ─────────────────────────────────────────────────────────────────────────
