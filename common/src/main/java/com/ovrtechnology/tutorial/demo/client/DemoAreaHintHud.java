@@ -91,7 +91,7 @@ public final class DemoAreaHintHud {
                 return new Hint("Right Click to eat cake", true);
             }
             if (pos.equals(DemoWalkaroundGuide.STOVE_POS) && !have.contains("Savory Spice")) {
-                return new Hint("Right Click to light the stove", true);
+                return new Hint("Right Click to light the furnace", true);
             }
             String chest = DemoWalkaroundGuide.clientChestAt(pos);
             if (chest != null && !have.contains(CHEST_SCENT.get(chest)) && !carries(player, CHEST_ITEM.get(chest))) {
@@ -148,7 +148,7 @@ public final class DemoAreaHintHud {
     }
 
     /** A small mouse with the right button lit, like the icons Jerry sent. */
-    private static void drawMouse(GuiGraphics g, int x, int y, int alpha) {
+    public static void drawMouse(GuiGraphics g, int x, int y, int alpha) {
         int white = (alpha << 24) | 0xFFFFFF;
         int yellow = (alpha << 24) | 0xFFC21A;
         int dark = (alpha << 24) | 0x1E1E1E;

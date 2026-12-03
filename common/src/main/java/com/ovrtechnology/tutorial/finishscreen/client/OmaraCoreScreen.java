@@ -3,27 +3,26 @@ package com.ovrtechnology.tutorial.finishscreen.client;
 import com.ovrtechnology.AromaAffect;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * "Explore Omara Core 10": the device, its price, its tech specs and how it works. The layout is
- * Colin's mockup; the words, numbers and the device render come from OVR's product page
- * (ovrtechnology.com/products/omara-core10-scent-display), and the QR code opens that page.
+ * "Explore Omara Core 10": a large render of the device with what's in the box and the launch
+ * bundle under it, how it works beside it, and the tech specs in a box that opens over the page.
+ * Laid out from Jerry's Dec 3 notes; the words and numbers come from OVR's product page
+ * (ovrtechnology.com/products/omara-core10-scent-display).
  */
 public class OmaraCoreScreen extends OvrInfoScreen {
 
     /** OVR's 3/4 render of the device, pixelated on the render's own gray background. */
     private static final ResourceLocation DEVICE =
             ResourceLocation.fromNamespaceAndPath(AromaAffect.MOD_ID, "textures/gui/tutorial/omara_core10.png");
-    private static final int DEVICE_TEX_W = 145;
-    private static final int DEVICE_TEX_H = 62;
+    private static final int DEVICE_TEX_W = 206;
+    private static final int DEVICE_TEX_H = 110;
     /** Background of the render, so the box around it matches. */
     private static final int DEVICE_BG = 0xFFB3B3B3;
-    /** Opens the product page, one texel per module. */
-    private static final ResourceLocation PRODUCT_QR =
-            ResourceLocation.fromNamespaceAndPath(AromaAffect.MOD_ID, "textures/gui/tutorial/qr_omara_core10.png");
-    private static final int QR_TEX = 33;
 
     private static final String[][] SPECS = {
             {"Scent channels", "10 cartridges"},
@@ -42,17 +41,27 @@ public class OmaraCoreScreen extends OvrInfoScreen {
     };
 
     private static final String[][] HOW_IT_WORKS = {
-            {"Part of the game", "Scent follows what happens in", "the game, not screen guesses."},
+            {"Part of the game", "Scent follows what happens in the game,", "not guesses from the screen."},
             {"Fast in. Fast out.", "Perceived in 1 s, clears in 1 s.", "No lingering scent at 2 ft in testing."},
-            {"Built for the whole game", "10 cartridges, about 120", "hours of scent use."},
-            {"Made for your desktop", "Adjustable throw aims scent", "at you, not the room."},
-            {"Wired or wireless", "USB, Bluetooth or Wi-Fi.", "No setup rebuild."},
+            {"Built for the whole game", "10 cartridges, about 120 hours", "of scent use."},
+            {"Made for your desktop", "An adjustable throw aims the scent", "at you, not the room."},
+            {"Wired or wireless", "USB, Bluetooth or Wi-Fi.", "No need to rebuild your setup."},
             {"Safe to breathe", "Made with master perfumers.", "IFRA and EU allergen tested."},
     };
 
     private static final int TOP = 60;
     private static final int BOTTOM = 243;
-    private static final int SPEC_ROW = 7;
+    private static final int LEFT = 31;
+    private static final int RIGHT_X = LEFT + DEVICE_TEX_W + 2 + 10;
+    private static final int RIGHT_W = CANVAS_W - 31 - RIGHT_X;
+    private static final int BULLET_H = 22;
+    /** The Tech Specs button, in canvas coordinates. */
+    private static final int SPECS_BUTTON_Y = TOP + 6 + 8 + HOW_IT_WORKS.length * BULLET_H + 2 + 5;
+    private static final int SPECS_BUTTON_H = 17;
+    private static final int SPEC_ROW = 9;
+
+    private boolean specsOpen = false;
+    private Button specsButton;
 
     public OmaraCoreScreen(TutorialFinishScreen parent) {
         super(parent, "Omara Core 10", "Scent display for PC games and mods");
@@ -79,57 +88,105 @@ public class OmaraCoreScreen extends OvrInfoScreen {
     }
 
     @Override
+    protected void init() {
+        super.init();
+        specsButton = addRenderableWidget(Button.builder(Component.literal("Tech Specs"), btn -> specsOpen = true)
+                .bounds(Math.round(offsetX + RIGHT_X * scale), Math.round(offsetY + SPECS_BUTTON_Y * scale),
+                        Math.round(RIGHT_W * scale), Math.round(SPECS_BUTTON_H * scale))
+                .build());
+    }
+
+    @Override
     protected void renderPage(GuiGraphics g, int mouseX, int mouseY) {
-        int left = 31;
         int top = TOP + 6;
 
-        // Device
-        text(g, "Omara Core 10", left, top, 0.7f, LABEL, false);
-        // Drawn 1:1 on the canvas so the pixels stay even
-        slot(g, left, top + 8, left + DEVICE_TEX_W + 2, top + 8 + DEVICE_TEX_H + 2, DEVICE_BG);
-        image(g, DEVICE, left + 1, top + 9, DEVICE_TEX_W, DEVICE_TEX_W, DEVICE_TEX_H);
-        rightAligned(g, "Render, final product may change", left + DEVICE_TEX_W + 2, top + 1.5f, 0.45f, 0xFF6A6A6A);
+        // Device render, drawn 1:1 so its pixels stay even
+        text(g, "Omara Core 10", LEFT, top, 0.7f, LABEL, false);
+        rightAligned(g, "Render, final product may change", LEFT + DEVICE_TEX_W + 2, top + 1.5f, 0.45f, 0xFF6A6A6A);
+        slot(g, LEFT, top + 8, LEFT + DEVICE_TEX_W + 2, top + 8 + DEVICE_TEX_H + 2, DEVICE_BG);
+        image(g, DEVICE, LEFT + 1, top + 9, DEVICE_TEX_W, DEVICE_TEX_W, DEVICE_TEX_H);
 
-        // Price
-        int py = top + 75;
-        slot(g, left, py, left + DEVICE_TEX_W + 2, py + 43, 0xFF6E6E6E);
-        text(g, "$179", left + 4, py + 3, 1.5f, 0xFFFFFF55, true);
-        text(g, "launch bundle", left + 8 + font().width("$179") * 1.5f, py + 7, 0.7f, 0xFFFFFFFF, false);
-        text(g, "Reserve today for $20,", left + 4, py + 16, 0.6f, 0xFFF0F0F0, false);
-        text(g, "the other $159 in early 2027", left + 4, py + 22.5f, 0.6f, 0xFFF0F0F0, false);
-        text(g, "Scan to reserve >", left + 4, py + 32, 0.6f, 0xFF55FF55, false);
-        // Four modules of white around the code (the QR quiet zone), which is drawn 1:1
-        g.fill(left + 105, py + 1, left + 146, py + 42, 0xFFFFFFFF);
-        image(g, PRODUCT_QR, left + 109, py + 5, QR_TEX, QR_TEX, QR_TEX);
+        // In the box
+        int boxY = top + 8 + DEVICE_TEX_H + 2 + 3;
+        text(g, "In the box", LEFT, boxY, 0.7f, LABEL, false);
+        text(g, "Omara Core 10, 10 scent cartridges, desk stand,", LEFT, boxY + 7, 0.6f, 0xFF202020, false);
+        text(g, "power cord and the Omara Scent Studio app", LEFT, boxY + 13, 0.6f, 0xFF202020, false);
 
-        // Tech specs
-        int sx = left + 158;
-        int sw = CANVAS_W - 31 - sx;
-        text(g, "Tech Specs", sx, top, 0.7f, LABEL, false);
-        slot(g, sx, top + 8, sx + sw, top + 8 + SPECS.length * SPEC_ROW + 2, 0xFF8B8B8B);
-        for (int i = 0; i < SPECS.length; i++) {
-            float ry = top + 9 + i * SPEC_ROW;
-            if (i % 2 == 0) g.fill(sx + 1, (int) ry, sx + sw - 1, (int) ry + SPEC_ROW, 0xFF7E7E7E);
-            text(g, SPECS[i][0], sx + 4, ry + 1, 0.6f, 0xFFF0F0F0, false);
-            rightAligned(g, SPECS[i][1], sx + sw - 4, ry + 1, 0.6f, 0xFFFFFFFF);
-        }
-        int boxY = top + 8 + SPECS.length * SPEC_ROW + 5;
-        text(g, "In the box", sx, boxY, 0.7f, LABEL, false);
-        text(g, "Omara Core 10, 10 scent cartridges, desk stand, power cord", sx, boxY + 7, 0.6f, 0xFF202020, false);
-        text(g, "and the Omara Scent Studio app", sx, boxY + 13, 0.6f, 0xFF202020, false);
+        // Launch bundle, at the bottom of the left column
+        int py = boxY + 22;
+        slot(g, LEFT, py, LEFT + DEVICE_TEX_W + 2, BOTTOM - 4, 0xFF6E6E6E);
+        text(g, "$179", LEFT + 4, py + 4, 1.5f, 0xFFFFFF55, true);
+        float after = LEFT + 8 + font().width("$179") * 1.5f;
+        text(g, "Launch Bundle", after, py + 4, 0.9f, 0xFFFFFFFF, true);
+        text(g, "Preorder Today", after, py + 13, 0.7f, 0xFF55FF55, false);
+        text(g, "See Store Staff for details", LEFT + 4, py + 21, 0.65f, 0xFFF0F0F0, false);
 
-        // How it works
-        int hy = py + 45;
-        text(g, "How it works", left, hy, 0.7f, LABEL, false);
-        int cardW = (CANVAS_W - 31 - left - 8) / 3;
+        // How it works: six points down the right side
+        text(g, "How it works", RIGHT_X, top, 0.7f, LABEL, false);
+        int listY = top + 8;
+        slot(g, RIGHT_X, listY, RIGHT_X + RIGHT_W, listY + HOW_IT_WORKS.length * BULLET_H + 2, 0xFF8B8B8B);
         for (int i = 0; i < HOW_IT_WORKS.length; i++) {
-            int cx = left + (i % 3) * (cardW + 4);
-            int cy = hy + 8 + (i / 3) * 25;
-            g.fill(cx, cy, cx + cardW, cy + 22, 0xFF5A2D9A);
-            g.fill(cx + 1, cy + 1, cx + cardW - 1, cy + 21, 0xFF14081F);
-            text(g, HOW_IT_WORKS[i][0], cx + 4, cy + 3, 0.65f, 0xFFFFFF55, false);
-            text(g, HOW_IT_WORKS[i][1], cx + 4, cy + 9.5f, 0.6f, 0xFFFFFFFF, false);
-            text(g, HOW_IT_WORKS[i][2], cx + 4, cy + 15, 0.6f, 0xFFFFFFFF, false);
+            int ry = listY + 1 + i * BULLET_H;
+            if (i % 2 == 0) g.fill(RIGHT_X + 1, ry, RIGHT_X + RIGHT_W - 1, ry + BULLET_H, 0xFF7E7E7E);
+            g.fill(RIGHT_X + 5, ry + 5, RIGHT_X + 8, ry + 8, 0xFFFFFF55);
+            text(g, HOW_IT_WORKS[i][0], RIGHT_X + 12, ry + 3, 0.8f, 0xFFFFFF55, true);
+            text(g, HOW_IT_WORKS[i][1], RIGHT_X + 12, ry + 10.5f, 0.6f, 0xFFF0F0F0, false);
+            text(g, HOW_IT_WORKS[i][2], RIGHT_X + 12, ry + 16, 0.6f, 0xFFF0F0F0, false);
         }
+    }
+
+    /** The tech specs box over the page, like a large tooltip, while it is open. */
+    @Override
+    protected void renderOnTop(GuiGraphics g, int mouseX, int mouseY) {
+        // Widgets are drawn before the panel, so this one, which sits on the panel, again on top
+        if (specsButton != null) specsButton.render(g, mouseX, mouseY, 0.0f);
+        if (!specsOpen) return;
+        g.fill(-100, -100, this.width + 100, this.height + 100, 0xB0000000);
+        g.pose().pushMatrix();
+        g.pose().translate(offsetX, offsetY);
+        g.pose().scale(scale, scale);
+
+        int w = 250;
+        int h = 22 + SPECS.length * SPEC_ROW + 14;
+        int x = (CANVAS_W - w) / 2;
+        int y = (CANVAS_H - h) / 2;
+        // Tooltip colors: near-black fill with a purple border
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xF0100010);
+        g.fill(x, y, x + w, y + 1, 0xFF5000FF);
+        g.fill(x, y + h - 1, x + w, y + h, 0xFF28007F);
+        g.fill(x, y + 1, x + 1, y + h - 1, 0xFF5000FF);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 1, 0xFF28007F);
+
+        centered(g, "Omara Core 10 Tech Specs", CANVAS_W / 2.0f, y + 6, 1.0f, 0xFFFFFF55, true);
+        for (int i = 0; i < SPECS.length; i++) {
+            float ry = y + 20 + i * SPEC_ROW;
+            if (i % 2 == 0) g.fill(x + 4, (int) ry - 1, x + w - 4, (int) ry + SPEC_ROW - 1, 0x30FFFFFF);
+            text(g, SPECS[i][0], x + 8, ry + 0.5f, 0.75f, 0xFFDDDDDD, false);
+            rightAligned(g, SPECS[i][1], x + w - 8, ry + 0.5f, 0.75f, 0xFFFFFFFF);
+        }
+        centered(g, "Click anywhere to close", CANVAS_W / 2.0f, y + h - 10, 0.6f, 0xFFAAAAAA, false);
+        g.pose().popMatrix();
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (specsOpen) {
+            specsOpen = false;
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (specsOpen && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+            specsOpen = false;
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    public boolean isSpecsOpen() {
+        return specsOpen;
     }
 }

@@ -255,6 +255,19 @@ final class DemoWalkaroundCheck {
                 }
             }
             case 55 -> shot.accept("ui_omara");
+            case 56 -> {
+                pressButtonLabeled(mc, "Tech Specs");
+                check("Tech Specs opens the specs box",
+                        mc.screen instanceof com.ovrtechnology.tutorial.finishscreen.client.OmaraCoreScreen omara && omara.isSpecsOpen());
+            }
+            case 58 -> shot.accept("ui_omara_specs");
+            case 59 -> {
+                if (mc.screen instanceof com.ovrtechnology.tutorial.finishscreen.client.OmaraCoreScreen omara) {
+                    omara.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(5, 5,
+                            new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
+                    check("a click closes the specs box and stays on the page", !omara.isSpecsOpen() && mc.screen == omara);
+                }
+            }
             case 60 -> {
                 if (mc.screen instanceof com.ovrtechnology.tutorial.finishscreen.client.OmaraCoreScreen) {
                     com.ovrtechnology.tutorial.finishscreen.client.ExploreScentsScreen.previewHover = 0;

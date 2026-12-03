@@ -70,7 +70,7 @@ public final class DemoWalkaroundGuide {
     // past it, the snow, the stable and the swamp on the far side, the forest, desert and jungle.
     private static final List<ScentHint> SCENT_HINTS = List.of(
             new ScentHint("Sweet", new BlockPos(22, 22, -239), "There's a cake on the kitchen counter of the big house. Right click it!"),
-            new ScentHint("Savory Spice", new BlockPos(18, 22, -243), "Light the stove in the kitchen of the big house and get cozy."),
+            new ScentHint("Savory Spice", new BlockPos(18, 22, -243), "Light the furnace in the kitchen of the big house and get cozy."),
             new ScentHint("Timber", new BlockPos(9, 21, -243), "Wooden chests smell of timber. Walk up to the chest by the campfire next to the big house and look at it."),
             new ScentHint("Barnyard", new BlockPos(77, 20, -235), "The horses at the stable love apples. Grab one from the chest at the stable and feed them."),
             new ScentHint("Kindred", new BlockPos(44, 20, -223), "The cat in the little house by the swamp would love some attention. Right click it."),
@@ -272,6 +272,11 @@ public final class DemoWalkaroundGuide {
         introAt.put(player.getUUID(), serverTicks + INTRO_DELAY_TICKS);
     }
 
+    /** The session ended (End Demo or time up): the guide's pending introduction is not said. */
+    public static void cancelIntro(UUID playerId) {
+        introAt.remove(playerId);
+    }
+
     public static void resetPlayer(UUID playerId) {
         hintsOn.remove(playerId);
         found.remove(playerId);
@@ -459,6 +464,7 @@ public final class DemoWalkaroundGuide {
 
     /** Opens the tutorial's dialogue box with the guide saying the text, instead of a corner popup. */
     private static void say(ServerPlayer player, Entity guide, String text) {
+        AromaAffect.LOGGER.info("[guide] says to {}: {}", player.getName().getString(), text);
         net.minecraft.network.RegistryFriendlyByteBuf buf = new net.minecraft.network.RegistryFriendlyByteBuf(
                 io.netty.buffer.Unpooled.buffer(), player.registryAccess());
         buf.writeVarInt(guide.getId());
@@ -467,6 +473,12 @@ public final class DemoWalkaroundGuide {
     }
 
     private static void openDialogueOnClient(int entityId, String text) {
+        // Never over the end screen or the pages it opens
+        if (com.ovrtechnology.tutorial.finishscreen.client.TutorialFinishScreen.isEndScreen(
+                net.minecraft.client.Minecraft.getInstance().screen)) {
+            AromaAffect.LOGGER.info("[guide] not opening the dialogue over the end screen");
+            return;
+        }
         try {
             Class.forName("com.ovrtechnology.tutorial.oliver.client.dialogue.TutorialOliverDialogueClient")
                     .getMethod("openText", int.class, String.class, String.class)

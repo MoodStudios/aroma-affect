@@ -62,6 +62,11 @@ public class TutorialFinishScreen extends Screen {
         timeExpired = expired;
     }
 
+    /** The end screen or one of the pages it opens (Omara Core 10, Explore the Scents). */
+    public static boolean isEndScreen(net.minecraft.client.gui.screens.Screen screen) {
+        return screen instanceof TutorialFinishScreen || screen instanceof OvrInfoScreen;
+    }
+
     public static boolean isTimeExpired() {
         return timeExpired;
     }

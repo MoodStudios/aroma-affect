@@ -48,7 +48,7 @@ public class ExploreScentsScreen extends OvrInfoScreen {
     private static final int GRID_X = 30 + (CANVAS_W - 60 - (PITCH * 7 + TILE)) / 2;
     private static final int GRID_Y = TOP + 16;
     private static final int ROW_PITCH = 54;
-    private static final int BOTTOM = GRID_Y + ROW_PITCH * 2 + 20;
+    private static final int BOTTOM = GRID_Y + ROW_PITCH * 2 + 40;
     private static final int PUFF_TICKS = 30;
 
     /** For screenshots: the tile to show as hovered, or -1 to follow the mouse. */
@@ -127,9 +127,23 @@ public class ExploreScentsScreen extends OvrInfoScreen {
             centered(g, name(scent).getString(), x + TILE / 2.0f, y + TILE + 3, 0.7f, LABEL, false);
         }
 
-        int footY = BOTTOM - 16;
-        text(g, "Omara Core 10 holds any 10 at a time. Swap cartridges anytime.", 31, footY, 0.65f, LABEL, false);
-        text(g, "Click a scent to smell it.", 31, footY + 7, 0.65f, 0xFF606060, false);
+        // What to do, where it can't be missed: a band like the How it works cards, with the
+        // same mouse icon as the hints in the game
+        String call = "Click a scent to smell it!";
+        float callSize = 1.0f;
+        int iconW = 8;
+        float callW = iconW + 5 + font().width(call) * callSize;
+        int bandY = GRID_Y + ROW_PITCH * 2 + 4;
+        int bandX1 = (int) (CANVAS_W / 2.0f - callW / 2.0f) - 8;
+        int bandX2 = (int) (CANVAS_W / 2.0f + callW / 2.0f) + 8;
+        g.fill(bandX1, bandY, bandX2, bandY + 15, 0xFF5A2D9A);
+        g.fill(bandX1 + 1, bandY + 1, bandX2 - 1, bandY + 14, 0xFF14081F);
+        float callX = CANVAS_W / 2.0f - callW / 2.0f;
+        com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.drawMouse(g, (int) callX, bandY + 2, 0xFF);
+        text(g, call, callX + iconW + 5, bandY + 4, callSize, 0xFFFFFF55, true);
+
+        centered(g, "Omara Core 10 holds any 10 at a time. Swap cartridges anytime.",
+                CANVAS_W / 2.0f, bandY + 19, 0.85f, LABEL, false);
     }
 
     @Override

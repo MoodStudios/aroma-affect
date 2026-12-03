@@ -36,6 +36,10 @@ public final class DemoAutopilot {
 
     private static final int CAMERA_CHECK_FROM_TICK = 110;
 
+    /** Tick of a session at which End Demo is sent; AROMAAFFECT_DEMO_END_AT=20 sends it before the guide speaks. */
+    private static final int END_DEMO_AT = Integer.parseInt(
+            System.getenv().getOrDefault("AROMAAFFECT_DEMO_END_AT", "100"));
+
     private enum Stage { BOOT, TITLE, LOADING, INTRO, PLAYING, FINISH }
 
     private enum Ending { WALK_AWAY, END_DEMO, TIME_UP, ROUTE_DONE }
@@ -238,7 +242,7 @@ public final class DemoAutopilot {
                     }
                     case END_DEMO -> {
                         DemoIdleHandler.poke();
-                        if (stageTicks == 100 && !endDemoSent) {
+                        if (stageTicks == END_DEMO_AT && !endDemoSent) {
                             endDemoSent = true;
                             AromaAffect.LOGGER.info(TAG + "sending End Demo");
                             TutorialFinishNetworking.sendEndDemoToServer(mc.player.registryAccess());

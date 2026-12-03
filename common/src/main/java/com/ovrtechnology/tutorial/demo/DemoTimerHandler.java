@@ -100,6 +100,7 @@ public final class DemoTimerHandler {
      * Called when the timer reaches zero.
      */
     private static void onTimeUp(ServerPlayer player) {
+        DemoWalkaroundGuide.cancelIntro(player.getUUID());
         TutorialFinishNetworking.sendTimer(player, 0);
         // End screen for a session that is over: keep playing or hand the station to the next visitor
         TutorialFinishNetworking.sendOpenFinish(player, true);
@@ -111,6 +112,7 @@ public final class DemoTimerHandler {
      */
     public static void endSession(ServerPlayer player) {
         stopTimer(player);
+        DemoWalkaroundGuide.cancelIntro(player.getUUID());
         TutorialFinishNetworking.sendTimer(player, 0);
         TutorialFinishNetworking.sendOpenFinish(player, true);
         AromaAffect.LOGGER.info("Player {} ended the demo early", player.getName().getString());
