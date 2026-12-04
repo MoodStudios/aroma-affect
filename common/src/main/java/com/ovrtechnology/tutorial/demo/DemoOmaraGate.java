@@ -33,6 +33,11 @@ public final class DemoOmaraGate {
 
     private static final ResourceLocation UNLOCK_PACKET =
             ResourceLocation.fromNamespaceAndPath(AromaAffect.MOD_ID, "demo_omara_unlock");
+    /** Server to client: whether to show "Follow the trail" on the HUD. */
+    private static final ResourceLocation FOLLOW_PACKET =
+            ResourceLocation.fromNamespaceAndPath(AromaAffect.MOD_ID, "demo_omara_follow");
+    /** Client side: the player is being led to the open room. */
+    private static volatile boolean clientFollowing = false;
 
     /** Wall across the tunnel: one block thick, three wide, three high. */
     private static final int WALL_X = -12;
@@ -78,6 +83,11 @@ public final class DemoOmaraGate {
                     }
                 }));
 
+        NetworkManager.registerReceiver(NetworkManager.Side.S2C, FOLLOW_PACKET, (buf, context) -> {
+            boolean on = buf.readBoolean();
+            context.queue(() -> clientFollowing = on);
+        });
+
         TickEvent.SERVER_POST.register(server -> {
             if (guidedPlayer == null || ++guideTicks < 10) return;
             guideTicks = 0;
@@ -91,6 +101,7 @@ public final class DemoOmaraGate {
             if (player.distanceToSqr(end.getX() + 0.5, end.getY(), end.getZ() + 0.5) <= ROOM_ARRIVAL_DISTANCE_SQ) {
                 guidedPlayer = null;
                 TutorialWaypointNetworking.sendClearToPlayer(player);
+                sendFollowing(player, false);
             } else if (routedFrom == null || player.blockPosition().distSqr(routedFrom) >= REROUTE_DISTANCE_SQ) {
                 sendTrail(player, level);
             }
@@ -117,13 +128,40 @@ public final class DemoOmaraGate {
         }
         BlockPos center = new BlockPos(WALL_X, WALL_MIN_Y + 1, (WALL_MIN_Z + WALL_MAX_Z) / 2);
         level.playSound(null, center, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.0F);
-        player.sendSystemMessage(Component.literal(
-                "§d§lThe Omara room is open! §dFollow the trail to the hill next to the rain machine."));
+        // The new goal in the middle of the screen, then "Follow the trail" stays on the HUD
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(10, 100, 20));
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
+                Component.literal("All 16 scents found!").withStyle(net.minecraft.ChatFormatting.GOLD)));
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
+                Component.literal("Follow the trail to the Omara room")));
 
         sendTrail(player, level);
+        sendFollowing(player, true);
         guidedPlayer = player.getUUID();
         guideTicks = 0;
         AromaAffect.LOGGER.info("All 16 scents found, Omara room opened");
+    }
+
+    /** Whether a spot is inside the Omara room, past where its wall stands. */
+    public static boolean inRoom(BlockPos pos) {
+        BlockPos end = ROOM_PATH.get(ROOM_PATH.size() - 1);
+        return pos.getX() <= WALL_X && Math.abs(pos.getY() - end.getY()) <= 5 && pos.distSqr(end) <= 10 * 10;
+    }
+
+    private static void sendFollowing(ServerPlayer player, boolean on) {
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), player.registryAccess());
+        buf.writeBoolean(on);
+        NetworkManager.sendToPlayer(player, FOLLOW_PACKET, buf);
+    }
+
+    /** Client side: whether "Follow the trail" shows on the HUD. */
+    public static boolean clientFollowing() {
+        return clientFollowing;
+    }
+
+    /** Client side: forgets the trail when the player leaves the world. */
+    public static void clearClient() {
+        clientFollowing = false;
     }
 
     /** Forgets the previous world's state. */

@@ -85,6 +85,7 @@ public final class TutorialJoinHandler {
             com.ovrtechnology.network.TutorialScentCounterNetworking.deactivateClient();
             com.ovrtechnology.network.TutorialFinishNetworking.clearClientTimer();
             com.ovrtechnology.tutorial.demo.DemoWalkaroundGuide.clearClientNote();
+            com.ovrtechnology.tutorial.demo.DemoOmaraGate.clearClient();
             // Reset finish zone trigger tracking
             com.ovrtechnology.tutorial.finishscreen.TutorialFinishZoneHandler.resetPlayer(player.getUUID());
             // End SearchDiamond session and regenerate zone

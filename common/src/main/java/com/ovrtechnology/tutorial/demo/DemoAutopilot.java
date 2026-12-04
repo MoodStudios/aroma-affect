@@ -276,12 +276,12 @@ public final class DemoAutopilot {
                 if (stageTicks == 50) {
                     shot(mc, "finish");
                 }
-                // Time up: the first time keep playing (a new countdown), the second time leave the
-                // screen alone so it starts the next game by itself
+                // Time up: the first time press Start New Demo, the second time leave the screen
+                // alone so it starts the next game by itself
                 if (ending() == Ending.TIME_UP && TutorialFinishScreen.isTimeExpired() && !keptPlaying
                         && stageTicks == 80) {
                     keptPlaying = true;
-                    pressButton(mc, "Keep Playing");
+                    pressButton(mc, "Start New Demo");
                 }
                 if (ending() == Ending.ROUTE_DONE && !TutorialFinishScreen.isTimeExpired()) {
                     DemoIdleHandler.poke();

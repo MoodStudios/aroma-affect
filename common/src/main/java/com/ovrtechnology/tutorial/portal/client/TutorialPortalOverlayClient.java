@@ -1,16 +1,15 @@
 package com.ovrtechnology.tutorial.portal.client;
 
 import com.ovrtechnology.AromaAffect;
-import dev.architectury.event.events.client.ClientGuiEvent;
 import dev.architectury.event.events.client.ClientTickEvent;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 
 /**
  * Client-side renderer for the tutorial portal overlay.
  * <p>
- * Renders a purple pulsing overlay on the screen when the player
- * is inside a tutorial portal area, building up before teleportation.
+ * The tutorial portal's screen effect, built up before the teleport: the game's own nether portal
+ * effect (the swirling portal texture over the screen and the warp), driven by the server's
+ * progress instead of standing in a portal. Jerry asked for it in place of a purple screen.
  */
 public final class TutorialPortalOverlayClient {
 
@@ -29,7 +28,8 @@ public final class TutorialPortalOverlayClient {
     private static float coverAlpha = 0.0f;
     private static int coverTicks = 0;
     private static final int COVER_MAX_TICKS = 100;
-    private static final int COVER_COLOR = 0x2A0A3D;
+    /** Whether the effect was on last tick, to play the portal sound as it starts. */
+    private static boolean wasOn = false;
 
     private TutorialPortalOverlayClient() {
     }
@@ -58,18 +58,9 @@ public final class TutorialPortalOverlayClient {
             if (!coverRequested && coverAlpha > 0.0f) {
                 coverAlpha = Math.max(0.0f, coverAlpha - 0.08f);
             }
+            applyPortalEffect(client);
         });
 
-        // Register HUD overlay renderer
-        ClientGuiEvent.RENDER_HUD.register((graphics, tickDelta) -> {
-            if (displayProgress > 0.001f) {
-                renderPortalOverlay(graphics, displayProgress);
-            }
-            if (coverAlpha > 0.0f) {
-                int alpha = (int) (coverAlpha * 255) & 0xFF;
-                graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), (alpha << 24) | COVER_COLOR);
-            }
-        });
 
         AromaAffect.LOGGER.debug("Tutorial portal overlay client initialized");
     }
@@ -107,28 +98,23 @@ public final class TutorialPortalOverlayClient {
     }
 
     /**
-     * Renders the portal overlay effect - purple vignette that intensifies.
+     * Sets the player's nether portal effect, which the game draws and fades by itself: the portal
+     * texture over the screen and the warp. Set after the player's own tick, which only lowers it.
      */
-    private static void renderPortalOverlay(GuiGraphics graphics, float progress) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui) {
+    private static void applyPortalEffect(Minecraft client) {
+        if (client.player == null) {
+            wasOn = false;
             return;
         }
-
-        int screenWidth = minecraft.getWindow().getGuiScaledWidth();
-        int screenHeight = minecraft.getWindow().getGuiScaledHeight();
-
-        // Pulsing effect
-        long time = System.currentTimeMillis();
-        float pulse = (float) (Math.sin(time / 150.0) * 0.1 + 0.9);
-
-        // Alpha increases with progress, with pulse
-        int alpha = (int) (progress * pulse * 180) & 0xFF;
-
-        // Purple color (0x8B00FF) with calculated alpha
-        int color = (alpha << 24) | 0x6B00AA;
-
-        // Fill screen with purple overlay
-        graphics.fill(0, 0, screenWidth, screenHeight, color);
+        float target = Math.max(displayProgress, coverAlpha);
+        boolean on = target > 0.001f;
+        if (on && !wasOn) {
+            client.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forLocalAmbience(
+                    net.minecraft.sounds.SoundEvents.PORTAL_TRIGGER, client.player.getRandom().nextFloat() * 0.4f + 0.8f, 0.25f));
+        }
+        wasOn = on;
+        if (on) {
+            client.player.portalEffectIntensity = Math.max(client.player.portalEffectIntensity, Math.min(1.0f, target));
+        }
     }
 }

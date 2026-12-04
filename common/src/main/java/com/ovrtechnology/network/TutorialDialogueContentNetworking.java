@@ -347,6 +347,12 @@ public final class TutorialDialogueContentNetworking {
     private static void onDialogueClosed(ServerPlayer player, ServerLevel level, String dialogueId) {
         AromaAffect.LOGGER.info("Dialogue '{}' closed by player {}", dialogueId, player.getName().getString());
 
+        if (com.ovrtechnology.tutorial.demo.DemoWalkaroundGuide.INTRO_DIALOGUE_ID.equals(dialogueId)) {
+            // The countdown waited while the guide's introduction was open
+            com.ovrtechnology.tutorial.demo.DemoTimerHandler.resume(player);
+            return;
+        }
+
         // Special: dream end dialogue makes Oliver vanish
         if ("dream_end_wakeup".equals(dialogueId)) {
             vanishNearestOliver(player, level);

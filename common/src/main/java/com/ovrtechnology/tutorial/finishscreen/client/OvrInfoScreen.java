@@ -33,8 +33,6 @@ abstract class OvrInfoScreen extends Screen {
             ResourceLocation.fromNamespaceAndPath(AromaAffect.MOD_ID, "textures/gui/tutorial/moodlogo.png");
     private static final int MOOD_TEX_W = 735;
     private static final int MOOD_TEX_H = 289;
-    static final ResourceLocation QR =
-            ResourceLocation.fromNamespaceAndPath(AromaAffect.MOD_ID, "textures/gui/tutorial/qr_left.png");
 
     /** Panel colors, the same as a vanilla container. */
     protected static final int PANEL = 0xFFC6C6C6;
@@ -70,7 +68,7 @@ abstract class OvrInfoScreen extends Screen {
     /** The page inside the panel, in canvas coordinates; mouse too. */
     protected abstract void renderPage(GuiGraphics g, int mouseX, int mouseY);
 
-    /** The two buttons beside Keep Playing: [left, middle]. */
+    /** The two buttons beside Start New Demo (Keep Playing): [left, middle]. */
     protected abstract Button[] pageButtons(int x, int y, int w, int h);
 
     @Override
@@ -87,7 +85,7 @@ abstract class OvrInfoScreen extends Screen {
         int y = Math.round(offsetY + (panelBottom() + 4) * scale);
         Button[] buttons = pageButtons(x, y, w, 20);
         for (Button button : buttons) addRenderableWidget(button);
-        Button keepPlaying = Button.builder(Component.literal("§eKeep Playing"), btn -> parent.keepPlaying())
+        Button keepPlaying = Button.builder(Component.literal(TutorialFinishScreen.primaryLabel()), btn -> parent.keepPlaying())
                 .bounds(x + (w + gap) * 2, y, w, 20).build();
         addRenderableWidget(keepPlaying);
     }

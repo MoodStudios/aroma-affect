@@ -74,7 +74,10 @@ final class DemoWalkaroundCheck {
             case 140 -> {
                 check("scent counter is on", TutorialScentCounterNetworking.isClientCounterActive());
                 check("guide introduces itself in the dialogue box", guideText.startsWith("Hi, I'm the Aroma Guide"));
+                check("the introduction comes in short pages", !guideText.isEmpty() && guideText.length() < 90);
                 onServer(server, player -> {
+                    check("the countdown waits while the introduction is open",
+                            !DemoTimerHandler.hasTimer(player.getUUID()) || DemoTimerHandler.isPaused(player.getUUID()));
                     ServerLevel level = level(player);
                     check("player was given a pickaxe", player.getInventory().contains(new ItemStack(Items.IRON_PICKAXE)));
                     check("cake is on the kitchen counter", level.getBlockState(CAKE).is(Blocks.CAKE));
@@ -99,6 +102,8 @@ final class DemoWalkaroundCheck {
                 check("standing by the guide gives no scent",
                         !TutorialScentCounterNetworking.getClientDetectedScents().contains("Kindred"));
                 check("guide hint is about a missing scent", guideText.contains("scents left"));
+                onServer(server, player -> check("the countdown goes on once the introduction is closed",
+                        !DemoTimerHandler.isPaused(player.getUUID())));
                 AromaAffect.LOGGER.info(TAG + "guide said: {}", guideText);
                 shot.accept("walk_guide");
             }
@@ -194,6 +199,8 @@ final class DemoWalkaroundCheck {
                 String hint = com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text();
                 AromaAffect.LOGGER.info(TAG + "flint on the fallen log hint: '{}'", hint);
                 check("flint & steel away from the campfire says to light the campfire", hint.equals("Light the campfire next to the chest"));
+                check("an arrow shows over the campfire while holding the flint & steel",
+                        com.ovrtechnology.tutorial.waypoint.client.TutorialArrowHologram.hasExtra("flint_campfire"));
                 shot.accept("walk_flint_log");
                 onServer(server, player -> {
                     BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(FALLEN_LOG).add(0, 0.5, 0), Direction.UP, FALLEN_LOG, false);
@@ -219,6 +226,8 @@ final class DemoWalkaroundCheck {
             case 495 -> {
                 check("lighting the campfire found Smoky", TutorialScentCounterNetworking.getClientDetectedScents().contains("Smoky"));
                 check("flint hint goes away once Smoky is found", com.ovrtechnology.tutorial.demo.client.DemoAreaHintHud.currentHint().text().isEmpty());
+                check("the campfire arrow goes away once Smoky is found",
+                        !com.ovrtechnology.tutorial.waypoint.client.TutorialArrowHologram.hasExtra("flint_campfire"));
                 shot.accept("walk_flint_campfire");
             }
             // The end screen and the two pages it opens, as screenshots (see tickUi)
@@ -386,6 +395,7 @@ final class DemoWalkaroundCheck {
                 }
                 AromaAffect.LOGGER.info(TAG + "tour: {} of 16 found {}, missing {}", found.size(), found, missing);
                 check("the tour found all 16 scents", missing.isEmpty());
+                shot.accept("tour_all_found");
             }
             if (t == TOUR.length * TOUR_STEP + 80) {
                 onServer(server, player -> check("Omara room opened",
@@ -402,6 +412,7 @@ final class DemoWalkaroundCheck {
             if (t == TOUR.length * TOUR_STEP + 180) {
                 check("trail is showing after walking away",
                         com.ovrtechnology.tutorial.waypoint.client.TutorialWaypointRenderer.hasActiveWaypoint());
+                check("Follow the trail is on the HUD", DemoOmaraGate.clientFollowing());
                 shot.accept("trail_after_moving");
             }
             if (t == TOUR.length * TOUR_STEP + 200) {

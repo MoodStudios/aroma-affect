@@ -23,6 +23,12 @@ public final class DemoTimerHandler {
     private static boolean initialized = false;
 
     private static final Map<UUID, TimerState> activeTimers = new ConcurrentHashMap<>();
+    /**
+     * Players whose countdown waits while they read the guide's introduction, with the ticks it may
+     * still wait. The cap keeps a dialogue left open from stopping the clock for good.
+     */
+    private static final Map<UUID, Integer> paused = new ConcurrentHashMap<>();
+    private static final int MAX_PAUSE_TICKS = 20 * 60;
 
     private DemoTimerHandler() {}
 
@@ -37,6 +43,15 @@ public final class DemoTimerHandler {
 
                 TimerState state = activeTimers.get(player.getUUID());
                 if (state == null) continue;
+
+                Integer pauseLeft = paused.get(player.getUUID());
+                if (pauseLeft != null) {
+                    if (pauseLeft > 0) {
+                        paused.put(player.getUUID(), pauseLeft - 1);
+                        continue;
+                    }
+                    paused.remove(player.getUUID());
+                }
 
                 state.ticksRemaining--;
 
@@ -79,6 +94,24 @@ public final class DemoTimerHandler {
     public static void stopTimer(ServerPlayer player) {
         if (player == null) return;
         activeTimers.remove(player.getUUID());
+        paused.remove(player.getUUID());
+    }
+
+    /** Holds the countdown while the player reads the guide's introduction. */
+    public static void pause(ServerPlayer player) {
+        if (activeTimers.containsKey(player.getUUID())) {
+            paused.put(player.getUUID(), MAX_PAUSE_TICKS);
+        }
+    }
+
+    /** Whether the countdown is waiting for the guide's introduction to be closed. */
+    public static boolean isPaused(UUID playerId) {
+        return paused.containsKey(playerId);
+    }
+
+    /** The introduction was closed: the countdown goes on. */
+    public static void resume(ServerPlayer player) {
+        paused.remove(player.getUUID());
     }
 
     /**
@@ -94,6 +127,7 @@ public final class DemoTimerHandler {
      */
     public static void clearAll() {
         activeTimers.clear();
+        paused.clear();
     }
 
     /**

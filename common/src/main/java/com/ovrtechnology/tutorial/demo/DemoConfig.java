@@ -35,7 +35,7 @@ public final class DemoConfig {
     private int idleWarningSeconds = 10;
 
     /** How long the end screen stays up before the next game starts by itself. */
-    private int finishScreenSeconds = 30;
+    private int finishScreenSeconds = 20;
 
     /** Frame rate of {@code aromaaffect_idle_video.mjpeg}, the video behind the start screen. */
     private int idleVideoFps = 30;

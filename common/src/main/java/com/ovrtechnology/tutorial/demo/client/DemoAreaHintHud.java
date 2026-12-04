@@ -130,6 +130,8 @@ public final class DemoAreaHintHud {
 
     private static void render(GuiGraphics graphics) {
         Minecraft mc = Minecraft.getInstance();
+        updateCampfireArrow(mc);
+        renderFollowTrail(graphics, mc);
         Hint hint = currentHint();
         if (!hint.text().isEmpty()) shown = hint;
         opacity = hint.text().isEmpty() ? Math.max(0.0f, opacity - FADE_SPEED) : Math.min(1.0f, opacity + FADE_SPEED);
@@ -145,6 +147,35 @@ public final class DemoAreaHintHud {
         graphics.fill(x - 6, y - 5, x + width + 6, y + 13, ((int) (opacity * 0xAA) << 24));
         if (shown.mouse()) drawMouse(graphics, x, y - 2, alpha);
         graphics.drawString(mc.font, shown.text(), x + iconSpace, y, (alpha << 24) | YELLOW, true);
+    }
+
+    /**
+     * An arrow over the campfire by the flint & steel chest from when the player takes the flint &
+     * steel until Smoky plays, so it is clear what to light.
+     */
+    private static void updateCampfireArrow(Minecraft mc) {
+        boolean show = mc.player != null && mc.level != null && DemoWalkaroundGuide.clientHintsOn()
+                && carries(mc.player, Items.FLINT_AND_STEEL)
+                && !TutorialScentCounterNetworking.getClientDetectedScents().contains("Smoky");
+        com.ovrtechnology.tutorial.waypoint.client.TutorialArrowHologram.setExtra("flint_campfire",
+                show ? DemoWalkaroundGuide.FLINT_CAMPFIRE : null);
+    }
+
+    /** "Follow the trail" at the top of the screen while the trail leads to the open Omara room. */
+    private static void renderFollowTrail(GuiGraphics graphics, Minecraft mc) {
+        if (!com.ovrtechnology.tutorial.demo.DemoOmaraGate.clientFollowing()) return;
+        if (mc.player == null || mc.screen != null || mc.options.hideGui) return;
+        String text = "Follow the trail";
+        float scale = 1.5f;
+        int w = (int) (mc.font.width(text) * scale);
+        int x = (graphics.guiWidth() - w) / 2;
+        int y = 34;
+        graphics.fill(x - 8, y - 5, x + w + 8, y + (int) (mc.font.lineHeight * scale) + 3, 0xAA000000);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.pose().scale(scale, scale);
+        graphics.drawString(mc.font, text, 0, 0, 0xFFE6CCFF, true);
+        graphics.pose().popMatrix();
     }
 
     /** A small mouse with the right button lit, like the icons Jerry sent. */

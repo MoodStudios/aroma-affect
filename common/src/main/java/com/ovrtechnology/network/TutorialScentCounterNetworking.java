@@ -150,7 +150,8 @@ public final class TutorialScentCounterNetworking {
             com.ovrtechnology.tutorial.demo.DemoOmaraGate.sendUnlock();
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (mc.player != null) {
-                mc.player.displayClientMessage(
+                // In the walkaround the server puts it in the middle of the screen, with the trail to the room
+                if (!com.ovrtechnology.tutorial.demo.DemoWalkaroundGuide.clientHintsOn()) mc.player.displayClientMessage(
                         net.minecraft.network.chat.Component.literal(
                                 "§6§l✦ Congratulations! §eYou discovered all " + clientMaxScents + " scents! ✦"),
                         false);

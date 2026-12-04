@@ -164,9 +164,14 @@ public final class TutorialOliverDialogueScreen extends Screen {
     private final String dialogueId;
     private final boolean hasTrade;
     private final String tradeId;
-    /** Text sent with the dialogue itself (the walkaround guide's hints), instead of one looked up by id. */
+    /**
+     * Text sent with the dialogue itself (the walkaround guide's hints), instead of one looked up by id.
+     * A blank line splits it into pages, shown one at a time with a Next button.
+     */
     @Nullable
     private String literalText;
+    private String[] pages = new String[0];
+    private int page = 0;
 
     private Component dialogue = Component.empty();
     private int[] dialogueCodepoints = new int[0];
@@ -213,6 +218,7 @@ public final class TutorialOliverDialogueScreen extends Screen {
     public TutorialOliverDialogueScreen(TutorialOliverEntity oliver, String dialogueId, String text) {
         this(oliver, dialogueId, false, "");
         this.literalText = text;
+        this.pages = text.split("\\n\\s*\\n");
     }
 
     /**
@@ -252,7 +258,8 @@ public final class TutorialOliverDialogueScreen extends Screen {
             addRenderableWidget(tradeButton);
         }
 
-        closeButton = Button.builder(Component.literal("Close"), btn -> onClose())
+        closeButton = Button.builder(Component.literal(hasNextPage() ? "Next" : "Close"),
+                        btn -> { if (hasNextPage()) nextPage(); else onClose(); })
                 .bounds(closeX, buttonY, buttonWidth, buttonHeight)
                 .build();
 
@@ -408,7 +415,12 @@ public final class TutorialOliverDialogueScreen extends Screen {
         }
 
         if (buttonsVisible) {
-            return super.mouseClicked(event, doubleClick);
+            if (super.mouseClicked(event, doubleClick)) return true;
+            if (hasNextPage()) {
+                nextPage();
+                return true;
+            }
+            return false;
         }
 
         onClose();
@@ -428,6 +440,10 @@ public final class TutorialOliverDialogueScreen extends Screen {
                 finishTyping();
                 return true;
             }
+            if (hasNextPage()) {
+                nextPage();
+                return true;
+            }
             if (!buttonsVisible) {
                 onClose();
                 return true;
@@ -440,6 +456,21 @@ public final class TutorialOliverDialogueScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    private boolean hasNextPage() {
+        return page < pages.length - 1;
+    }
+
+    /** The next page of a text sent in pages, typed out again. */
+    private void nextPage() {
+        page++;
+        rebuildDialogue(true);
+        buttonsVisible = false;
+        if (closeButton != null) {
+            closeButton.visible = false;
+            closeButton.setMessage(Component.literal(hasNextPage() ? "Next" : "Close"));
+        }
     }
 
     private void finishTyping() {
@@ -521,7 +552,7 @@ public final class TutorialOliverDialogueScreen extends Screen {
 
     private Component buildDialogue() {
         if (literalText != null) {
-            return Component.literal(literalText);
+            return Component.literal(pages.length > 0 ? pages[Math.min(page, pages.length - 1)].trim() : literalText);
         }
         // Check custom data-driven dialogues first
         String customText = TutorialDialogueContentNetworking.getClientCachedText(dialogueId);

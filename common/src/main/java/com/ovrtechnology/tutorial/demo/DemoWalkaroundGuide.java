@@ -53,11 +53,17 @@ public final class DemoWalkaroundGuide {
             net.minecraft.world.item.Items.HONEY_BOTTLE, "honey"
     );
 
-    /** What the guide says when the player arrives, in the tutorial's dialogue box. */
+    /**
+     * What the guide says when the player arrives, in the tutorial's dialogue box, one short page at a
+     * time (a blank line starts a page). The countdown waits until the player closes it.
+     */
     private static final String INTRO_TEXT =
-            "Hi, I'm the Aroma Guide! There are 16 scents to find around here. Open chests, use what you find "
-                    + "and explore. Switch items with 1-9 or the mouse wheel. I'll follow you around: "
-                    + "right click me any time and I'll tell you where to find a scent you're still missing.";
+            "Hi, I'm the Aroma Guide! There are 16 scents to find around here.\n\n"
+                    + "Open chests, use what you find and explore.\n\n"
+                    + "Switch items with 1-9 or the mouse wheel.\n\n"
+                    + "I'll follow you around. Right click me any time for a hint!";
+    /** The introduction's dialogue id; closing it lets the countdown go on. */
+    public static final String INTRO_DIALOGUE_ID = "demo_guide_intro";
     /** Ticks after arriving before the guide speaks, so it has caught up and the client knows it. */
     private static final int INTRO_DELAY_TICKS = 30;
     private static final String GUIDE_DIALOGUE_ID = "demo_guide";
@@ -182,8 +188,9 @@ public final class DemoWalkaroundGuide {
 
         NetworkManager.registerReceiver(NetworkManager.Side.S2C, SAY_PACKET, (buf, context) -> {
             int entityId = buf.readVarInt();
+            String dialogueId = buf.readUtf();
             String text = buf.readUtf();
-            context.queue(() -> openDialogueOnClient(entityId, text));
+            context.queue(() -> openDialogueOnClient(entityId, dialogueId, text));
         });
 
         TickEvent.SERVER_POST.register(server -> {
@@ -194,7 +201,8 @@ public final class DemoWalkaroundGuide {
                     introAt.remove(entry.getKey());
                     ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
                     if (player != null && player.level() instanceof ServerLevel level && TutorialModule.isActive(level)) {
-                        say(player, ensureGuide(level), INTRO_TEXT);
+                        say(player, ensureGuide(level), INTRO_DIALOGUE_ID, INTRO_TEXT);
+                        DemoTimerHandler.pause(player);
                     }
                 }
             }
@@ -442,7 +450,7 @@ public final class DemoWalkaroundGuide {
     private static void talkToGuide(ServerPlayer player, Entity guide) {
         player.level().playSound(null, guide.getX(), guide.getY(), guide.getZ(),
                 SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0f, 1.0f);
-        say(player, guide, guideHint(player));
+        say(player, guide, GUIDE_DIALOGUE_ID, guideHint(player));
     }
 
     /** Client side: whether the crosshair hints are on (the player is in the free area). */
@@ -463,16 +471,17 @@ public final class DemoWalkaroundGuide {
     }
 
     /** Opens the tutorial's dialogue box with the guide saying the text, instead of a corner popup. */
-    private static void say(ServerPlayer player, Entity guide, String text) {
+    private static void say(ServerPlayer player, Entity guide, String dialogueId, String text) {
         AromaAffect.LOGGER.info("[guide] says to {}: {}", player.getName().getString(), text);
         net.minecraft.network.RegistryFriendlyByteBuf buf = new net.minecraft.network.RegistryFriendlyByteBuf(
                 io.netty.buffer.Unpooled.buffer(), player.registryAccess());
         buf.writeVarInt(guide.getId());
+        buf.writeUtf(dialogueId);
         buf.writeUtf(text);
         NetworkManager.sendToPlayer(player, SAY_PACKET, buf);
     }
 
-    private static void openDialogueOnClient(int entityId, String text) {
+    private static void openDialogueOnClient(int entityId, String dialogueId, String text) {
         // Never over the end screen or the pages it opens
         if (com.ovrtechnology.tutorial.finishscreen.client.TutorialFinishScreen.isEndScreen(
                 net.minecraft.client.Minecraft.getInstance().screen)) {
@@ -482,7 +491,7 @@ public final class DemoWalkaroundGuide {
         try {
             Class.forName("com.ovrtechnology.tutorial.oliver.client.dialogue.TutorialOliverDialogueClient")
                     .getMethod("openText", int.class, String.class, String.class)
-                    .invoke(null, entityId, GUIDE_DIALOGUE_ID, text);
+                    .invoke(null, entityId, dialogueId, text);
         } catch (ReflectiveOperationException e) {
             AromaAffect.LOGGER.error("Failed to open the guide's dialogue", e);
         }
@@ -499,6 +508,10 @@ public final class DemoWalkaroundGuide {
             if (!have.contains(hint.scent())) missing.add(hint);
         }
         if (missing.isEmpty()) {
+            if (DemoOmaraGate.inRoom(player.blockPosition())) {
+                return "Welcome to the Omara room! These Omara devices puff their scents on their own. "
+                        + "Stand close and enjoy them. Thanks for finding all 16!";
+            }
             return "You found all 16 scents! The Omara room is open, follow the trail.";
         }
         BlockPos here = player.blockPosition();

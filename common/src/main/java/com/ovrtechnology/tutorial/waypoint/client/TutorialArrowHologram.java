@@ -31,6 +31,8 @@ public final class TutorialArrowHologram {
 
     private static Vec3 targetPosition = null;
     private static boolean visible = false;
+    /** Arrows set by client code over a block, by id, like the one over the walkaround's campfire. */
+    private static final java.util.Map<String, net.minecraft.core.BlockPos> extraArrows = new java.util.concurrent.ConcurrentHashMap<>();
 
     private TutorialArrowHologram() {
     }
@@ -51,6 +53,17 @@ public final class TutorialArrowHologram {
         visible = false;
     }
 
+    /** Shows an arrow over a block, or takes it away when {@code pos} is null. */
+    public static void setExtra(String id, @org.jetbrains.annotations.Nullable net.minecraft.core.BlockPos pos) {
+        if (pos == null) extraArrows.remove(id);
+        else extraArrows.put(id, pos);
+    }
+
+    /** Whether an arrow set with {@link #setExtra} is showing. */
+    public static boolean hasExtra(String id) {
+        return extraArrows.containsKey(id);
+    }
+
     /**
      * Checks if the arrow is visible.
      */
@@ -63,6 +76,10 @@ public final class TutorialArrowHologram {
      */
     public static void render(PoseStack poseStack, MultiBufferSource bufferSource, double camX, double camY, double camZ) {
         // Render static arrows (always visible)
+        for (net.minecraft.core.BlockPos pos : extraArrows.values()) {
+            renderArrowAt(poseStack, bufferSource, camX, camY, camZ,
+                    new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5));
+        }
         for (var entry : TutorialStaticArrowManager.getClientArrows().entrySet()) {
             net.minecraft.core.BlockPos pos = entry.getValue();
             renderArrowAt(poseStack, bufferSource, camX, camY, camZ,

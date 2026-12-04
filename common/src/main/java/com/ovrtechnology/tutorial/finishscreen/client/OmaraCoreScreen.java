@@ -115,7 +115,7 @@ public class OmaraCoreScreen extends OvrInfoScreen {
         // Launch bundle, at the bottom of the left column
         int py = boxY + 22;
         slot(g, LEFT, py, LEFT + DEVICE_TEX_W + 2, BOTTOM - 4, 0xFF6E6E6E);
-        text(g, "$179", LEFT + 4, py + 4, 1.5f, 0xFFFFFF55, true);
+        text(g, "$179", LEFT + 4, py + 4, 1.5f, 0xFFFFFFFF, true);
         float after = LEFT + 8 + font().width("$179") * 1.5f;
         text(g, "Launch Bundle", after, py + 4, 0.9f, 0xFFFFFFFF, true);
         text(g, "Preorder Today", after, py + 13, 0.7f, 0xFF55FF55, false);
@@ -128,8 +128,9 @@ public class OmaraCoreScreen extends OvrInfoScreen {
         for (int i = 0; i < HOW_IT_WORKS.length; i++) {
             int ry = listY + 1 + i * BULLET_H;
             if (i % 2 == 0) g.fill(RIGHT_X + 1, ry, RIGHT_X + RIGHT_W - 1, ry + BULLET_H, 0xFF7E7E7E);
-            g.fill(RIGHT_X + 5, ry + 5, RIGHT_X + 8, ry + 8, 0xFFFFFF55);
-            text(g, HOW_IT_WORKS[i][0], RIGHT_X + 12, ry + 3, 0.8f, 0xFFFFFF55, true);
+            g.fill(RIGHT_X + 5, ry + 5, RIGHT_X + 8, ry + 8, 0xFFFFFFFF);
+            // White, not yellow: yellow on the gray stripes was hard to read (Jerry, Dec 4)
+            text(g, HOW_IT_WORKS[i][0], RIGHT_X + 12, ry + 3, 0.8f, 0xFFFFFFFF, true);
             text(g, HOW_IT_WORKS[i][1], RIGHT_X + 12, ry + 10.5f, 0.6f, 0xFFF0F0F0, false);
             text(g, HOW_IT_WORKS[i][2], RIGHT_X + 12, ry + 16, 0.6f, 0xFFF0F0F0, false);
         }

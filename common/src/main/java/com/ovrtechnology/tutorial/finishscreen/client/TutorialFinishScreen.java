@@ -27,13 +27,6 @@ public class TutorialFinishScreen extends Screen {
     private static final int MOOD_TEX_HEIGHT = 289;
     private static final int MOOD_DISPLAY_WIDTH = 50;
 
-    // QR codes - 50x50 display size
-    private static final ResourceLocation QR_LEFT =
-            ResourceLocation.fromNamespaceAndPath(AromaAffect.MOD_ID, "textures/gui/tutorial/qr_left.png");
-    private static final ResourceLocation QR_RIGHT =
-            ResourceLocation.fromNamespaceAndPath(AromaAffect.MOD_ID, "textures/gui/tutorial/qr_right.png");
-    private static final int QR_SIZE = 56;
-
     private static final int BUTTON_HEIGHT = 20;
     private static final int BUTTON_GAP = 4;
 
@@ -55,8 +48,8 @@ public class TutorialFinishScreen extends Screen {
 
     /**
      * Sets whether the session is over: the time ran out or the player ended the demo.
-     * When true the screen offers "Continue playing" (a new countdown in the same world) and, on a
-     * demo station, a new game, which it starts by itself after {@link DemoConfig#finishScreenSeconds()}.
+     * When true a demo station offers "Start New Demo", and starts it by itself after
+     * {@link DemoConfig#finishScreenSeconds()}. Elsewhere the screen offers a new countdown in the same world.
      */
     public static void setTimeExpired(boolean expired) {
         timeExpired = expired;
@@ -76,13 +69,14 @@ public class TutorialFinishScreen extends Screen {
         super.init();
         hideHud();
 
-        // Keep Playing, Explore Omara Core 10, Explore the Scents, as in Colin's mockup. When the
-        // time ran out on a station, a new game starts by itself after finishScreenSeconds
-        // (shown under the buttons) unless the visitor keeps playing.
+        // Start New Demo (Keep Playing off a station), Explore Omara Core 10, Explore the Scents, as in
+        // Colin's mockup. On a station a new game starts by itself after finishScreenSeconds, counted
+        // down in the middle of the screen. A new countdown in the same world would let a visitor
+        // keep the station forever, so a station only offers a new demo.
         int w = Math.min(150, (this.width - 20 - BUTTON_GAP * 2) / 3);
         int x = (this.width - (w * 3 + BUTTON_GAP * 2)) / 2;
-        int y = this.height - BUTTON_HEIGHT - (showsCountdown() ? 22 : 10);
-        keepPlayingButton = Button.builder(Component.literal("Keep Playing"), btn -> keepPlaying())
+        int y = this.height - BUTTON_HEIGHT - 10;
+        keepPlayingButton = Button.builder(Component.literal(primaryLabel()), btn -> keepPlaying())
                 .bounds(x, y, w, BUTTON_HEIGHT).build();
         omaraButton = Button.builder(Component.literal("Explore Omara Core 10"),
                 btn -> this.minecraft.setScreen(new OmaraCoreScreen(this))).bounds(x + w + BUTTON_GAP, y, w, BUTTON_HEIGHT).build();
@@ -116,10 +110,27 @@ public class TutorialFinishScreen extends Screen {
         }
     }
 
-    /** Back to the game: a new countdown when the time ran out, otherwise just close. */
+    /** Label of the first button, here and on the pages it opens. */
+    public static String primaryLabel() {
+        return offersNewDemo() ? "Start New Demo" : "Keep Playing";
+    }
+
+    /** A station whose session is over only offers a new demo, in a fresh world. */
+    private static boolean offersNewDemo() {
+        return timeExpired && DemoWorldManager.isStationSession();
+    }
+
+    /**
+     * The first button: a new demo on a station whose session is over, a new countdown in the same
+     * world when the time ran out elsewhere, otherwise just back to the game.
+     */
     public void keepPlaying() {
         if (restartRequested) return;
-        if (timeExpired) {
+        if (offersNewDemo()) {
+            // From the Omara or scents page: back here, where "Starting a new game..." shows
+            if (this.minecraft != null && this.minecraft.screen != this) this.minecraft.setScreen(this);
+            requestRestart();
+        } else if (timeExpired) {
             requestKeepPlaying();
         } else if (this.minecraft != null) {
             this.minecraft.setScreen(null);
@@ -194,15 +205,17 @@ public class TutorialFinishScreen extends Screen {
                 MOOD_TEX_WIDTH, MOOD_TEX_HEIGHT, MOOD_TEX_WIDTH, MOOD_TEX_HEIGHT);
         graphics.pose().popMatrix();
 
-        // Calculate total content height to center vertically
+        // OVR logo in the middle, the countdown to the next game under it
         float ovrScale = (float) OVR_DISPLAY_WIDTH / OVR_TEX_WIDTH;
         int ovrDisplayHeight = (int) (OVR_TEX_HEIGHT * ovrScale);
-        int gap = 8;
-        int labelHeight = 12;
-        int totalContentHeight = ovrDisplayHeight + gap + labelHeight + QR_SIZE + gap + BUTTON_HEIGHT;
-        int startY = (this.height - totalContentHeight) / 2;
+        boolean countdown = showsCountdown() && ticksOpen >= FADE_IN_TICKS;
+        float countScale = 1.5f;
+        int countHeight = (int) (Minecraft.getInstance().font.lineHeight * countScale);
+        int gap = 14;
+        int totalContentHeight = ovrDisplayHeight + gap + countHeight;
+        int buttonsY = this.height - BUTTON_HEIGHT - 10;
+        int startY = Math.max(10, (buttonsY - 16 - totalContentHeight) / 2);
 
-        // Main OVR logo (center) - scaled
         int logoX = (this.width - OVR_DISPLAY_WIDTH) / 2;
         int logoY = startY;
         graphics.pose().pushMatrix();
@@ -213,33 +226,22 @@ public class TutorialFinishScreen extends Screen {
                 OVR_TEX_WIDTH, OVR_TEX_HEIGHT, OVR_TEX_WIDTH, OVR_TEX_HEIGHT);
         graphics.pose().popMatrix();
 
-        // Single QR code centered below OVR logo
-        int qrLabelY = logoY + ovrDisplayHeight + gap;
-        int qrY = qrLabelY + labelHeight;
-        int qrX = (this.width - QR_SIZE) / 2;
-
-        String qrLabel = "ovrtechnology.com/aroma-affect";
-        int qrLabelWidth = Minecraft.getInstance().font.width(qrLabel);
-        int qrLabelX = (this.width - qrLabelWidth) / 2;
-        graphics.drawString(Minecraft.getInstance().font, qrLabel, qrLabelX, qrLabelY, 0xFFFFFFFF, false);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, QR_LEFT,
-                qrX, qrY, 0.0f, 0.0f,
-                QR_SIZE, QR_SIZE, QR_SIZE, QR_SIZE);
-
-        // "Thanks for playing" text above the button
-        String thanksText = "Thanks for playing";
-        int thanksTextWidth = Minecraft.getInstance().font.width(thanksText);
-        int thanksTextX = (this.width - thanksTextWidth) / 2;
-        int buttonsY = this.height - BUTTON_HEIGHT - (showsCountdown() ? 22 : 10);
-        int thanksTextY = buttonsY - 12;
-        graphics.drawString(Minecraft.getInstance().font, thanksText, thanksTextX, thanksTextY, 0xFFFFFFFF, true);
-        if (showsCountdown() && ticksOpen >= FADE_IN_TICKS) {
+        if (countdown) {
             String next = restartRequested ? "Starting a new game..."
                     : "A new game starts in " + Math.max(0, secondsUntilRestart()) + "s";
             int nextW = Minecraft.getInstance().font.width(next);
-            graphics.drawString(Minecraft.getInstance().font, next, (this.width - nextW) / 2,
-                    this.height - 16, 0xFFAAAAAA, false);
+            graphics.pose().pushMatrix();
+            graphics.pose().translate((this.width - nextW * countScale) / 2.0f, logoY + ovrDisplayHeight + gap);
+            graphics.pose().scale(countScale, countScale);
+            graphics.drawString(Minecraft.getInstance().font, next, 0, 0, 0xFFFFFFFF, true);
+            graphics.pose().popMatrix();
         }
+
+        // "Thanks for playing" above the buttons
+        String thanksText = "Thanks for playing";
+        int thanksTextWidth = Minecraft.getInstance().font.width(thanksText);
+        graphics.drawString(Minecraft.getInstance().font, thanksText, (this.width - thanksTextWidth) / 2,
+                buttonsY - 12, 0xFFFFFFFF, true);
     }
 
     /** hideGui as it was before this screen hid the HUD, to put back when it closes. */
