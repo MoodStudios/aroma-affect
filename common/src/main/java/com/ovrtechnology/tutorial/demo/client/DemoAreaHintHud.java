@@ -87,6 +87,9 @@ public final class DemoAreaHintHud {
         if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) {
             BlockPos pos = blockHit.getBlockPos();
             BlockState state = mc.level.getBlockState(pos);
+            if (com.ovrtechnology.tutorial.demo.DemoAromaMatch.isStation(pos)) {
+                return new Hint("Right Click to play Aroma Match", true);
+            }
             if (pos.equals(DemoWalkaroundGuide.CAKE_POS) && state.is(Blocks.CAKE) && !have.contains("Sweet")) {
                 return new Hint("Right Click to eat cake", true);
             }

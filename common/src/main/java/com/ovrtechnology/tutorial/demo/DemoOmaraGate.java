@@ -75,6 +75,7 @@ public final class DemoOmaraGate {
     public static void init() {
         if (initialized) return;
         initialized = true;
+        DemoAromaMatch.init();
 
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, UNLOCK_PACKET, (buf, context) ->
                 context.queue(() -> {
@@ -115,6 +116,7 @@ public final class DemoOmaraGate {
         for (BlockPos pos : wall()) {
             level.setBlock(pos, Blocks.SPRUCE_PLANKS.defaultBlockState(), 3);
         }
+        DemoAromaMatch.place(level);
     }
 
     private static void unlock(ServerPlayer player) {
@@ -162,6 +164,8 @@ public final class DemoOmaraGate {
     /** Client side: forgets the trail when the player leaves the world. */
     public static void clearClient() {
         clientFollowing = false;
+        // Aroma Match frees the device when it closes; a world left with the game open must not keep it
+        com.ovrtechnology.trigger.ScentTriggerManager.getInstance().setExclusive(false);
     }
 
     /** Forgets the previous world's state. */

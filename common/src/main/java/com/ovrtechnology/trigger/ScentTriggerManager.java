@@ -248,6 +248,35 @@ public final class ScentTriggerManager {
         if (trigger == null) {
             return false;
         }
+        if (exclusive) {
+            // A game that needs the device to itself (Aroma Match): nothing else plays meanwhile
+            AromaAffect.LOGGER.debug("Trigger '{}' blocked: the device is reserved", trigger.scentName());
+            return false;
+        }
+        return activate(trigger);
+    }
+
+    /** While on, {@link #trigger} turns everything down and only {@link #triggerExclusive} plays. */
+    private volatile boolean exclusive = false;
+
+    /** Reserves the device for the caller of {@link #triggerExclusive}, or frees it. */
+    public void setExclusive(boolean on) {
+        exclusive = on;
+    }
+
+    public boolean isExclusive() {
+        return exclusive;
+    }
+
+    /** Triggers a scent even while the device is reserved. For the one holding the reservation. */
+    public boolean triggerExclusive(ScentTrigger trigger) {
+        if (trigger == null) {
+            return false;
+        }
+        return activate(trigger);
+    }
+
+    private boolean activate(ScentTrigger trigger) {
 
         AromaAffect.LOGGER.debug("Processing trigger: {}", trigger);
 

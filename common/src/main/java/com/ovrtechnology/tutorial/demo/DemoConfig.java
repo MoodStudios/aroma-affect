@@ -62,6 +62,12 @@ public final class DemoConfig {
      */
     private String idleVideoHideLogo = "";
 
+    /** Pairs on the Aroma Match board in the Omara room (3 to 8): twice as many cards. */
+    private int matchPairs = 6;
+
+    /** Seconds each card of Aroma Match keeps its scent before the next can be turned. */
+    private int matchSmellSeconds = 3;
+
     private DemoConfig() {
     }
 
@@ -131,6 +137,14 @@ public final class DemoConfig {
             }
         }
         return ranges;
+    }
+
+    public int matchPairs() {
+        return clamp(matchPairs == 0 ? 6 : matchPairs, 3, 8);
+    }
+
+    public int matchSmellTicks() {
+        return clamp(matchSmellSeconds == 0 ? 3 : matchSmellSeconds, 2, 10) * 20;
     }
 
     private static int clamp(int value, int min, int max) {

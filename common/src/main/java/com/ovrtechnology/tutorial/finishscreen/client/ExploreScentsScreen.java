@@ -20,10 +20,15 @@ import java.util.List;
  */
 public class ExploreScentsScreen extends OvrInfoScreen {
 
-    private record Scent(String id, Item icon) {
+    /** A scent of the cassette and the block shown for it. Also the deck of Aroma Match. */
+    public record Scent(String id, Item icon) {
+        /** The name the device knows it by, e.g. "Savory Spice". */
+        public String deviceName() {
+            return Component.translatable("scent.aromaaffect." + id).getString();
+        }
     }
 
-    private static final List<Scent> SCENTS = List.of(
+    public static final List<Scent> SCENTS = List.of(
             new Scent("winter", Items.SNOW_BLOCK),
             new Scent("barnyard", Items.HAY_BLOCK),
             new Scent("sweet", Items.CAKE),

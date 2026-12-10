@@ -483,8 +483,9 @@ public final class DemoWalkaroundGuide {
 
     private static void openDialogueOnClient(int entityId, String dialogueId, String text) {
         // Never over the end screen or the pages it opens
-        if (com.ovrtechnology.tutorial.finishscreen.client.TutorialFinishScreen.isEndScreen(
-                net.minecraft.client.Minecraft.getInstance().screen)) {
+        net.minecraft.client.gui.screens.Screen open = net.minecraft.client.Minecraft.getInstance().screen;
+        if (com.ovrtechnology.tutorial.finishscreen.client.TutorialFinishScreen.isEndScreen(open)
+                || open instanceof com.ovrtechnology.tutorial.demo.client.AromaMatchScreen) {
             AromaAffect.LOGGER.info("[guide] not opening the dialogue over the end screen");
             return;
         }
@@ -510,7 +511,7 @@ public final class DemoWalkaroundGuide {
         if (missing.isEmpty()) {
             if (DemoOmaraGate.inRoom(player.blockPosition())) {
                 return "Welcome to the Omara room! These Omara devices puff their scents on their own. "
-                        + "Stand close and enjoy them. Thanks for finding all 16!";
+                        + "Stand close and enjoy them, or press the button by the entrance to play Aroma Match!";
             }
             return "You found all 16 scents! The Omara room is open, follow the trail.";
         }

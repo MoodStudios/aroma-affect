@@ -190,7 +190,7 @@ public final class DemoAutopilot {
                     keptPlaying = false;
                     AromaAffect.LOGGER.info(TAG + "session {} starts, will end by {}", sessionsStarted, ending());
                     sessionRunning = true;
-                    if (DemoWalkaroundCheck.enabled() || DemoShowcase.enabled()
+                    if (DemoWalkaroundCheck.enabled() || DemoShowcase.enabled() || DemoMatchCheck.enabled()
                             || System.getenv("AROMAAFFECT_DEMO_ENDING") != null) {
                         // The button a visitor sees: START, or WALKAROUND when the demo is shown too
                         pressFirstButton(mc, DemoConfig.get().showPlayDemo() ? 1 : 0);
@@ -214,6 +214,14 @@ public final class DemoAutopilot {
                 if (DemoWalkaroundCheck.enabled()) {
                     DemoIdleHandler.poke();
                     if (DemoWalkaroundCheck.tick(mc, stageTicks, name -> shot(mc, name)) && !endDemoSent) {
+                        endDemoSent = true;
+                        TutorialFinishNetworking.sendEndDemoToServer(mc.player.registryAccess());
+                    }
+                    return;
+                }
+                if (DemoMatchCheck.enabled()) {
+                    DemoIdleHandler.poke();
+                    if (DemoMatchCheck.tick(mc, stageTicks, name -> shot(mc, name)) && !endDemoSent) {
                         endDemoSent = true;
                         TutorialFinishNetworking.sendEndDemoToServer(mc.player.registryAccess());
                     }
